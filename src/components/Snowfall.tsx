@@ -43,6 +43,56 @@ interface SnowfallProps {
   pauseWhenUnfocused: boolean;
 }
 
+interface SeedableSnowflake {
+  params: { x: number; y: number };
+}
+
+interface SeedableSnowfall {
+  canvas: HTMLCanvasElement;
+  snowflakes?: SeedableSnowflake[];
+  render(framesPassed?: number): void;
+}
+
+// Seed new flakes across the canvas instead of above it.
+function seedSnowflakes(snowfall: SnowfallCanvas, from: number): void {
+  const seedable = snowfall as unknown as SeedableSnowfall;
+  const flakes = seedable.snowflakes;
+  if (!flakes) return;
+
+  const width = seedable.canvas.offsetWidth || seedable.canvas.width;
+  const height = seedable.canvas.offsetHeight || seedable.canvas.height;
+  for (let i = from; i < flakes.length; i += 1) {
+    flakes[i].params.x = Math.random() * width;
+    flakes[i].params.y = Math.random() * height;
+  }
+  // Replace the frame the constructor already drew.
+  seedable.render(0);
+}
+
+// Keep flakes spread out when the canvas resizes.
+function scaleSnowflakes(
+  snowfall: SnowfallCanvas,
+  previousWidth: number,
+  previousHeight: number,
+  width: number,
+  height: number,
+): void {
+  if (previousWidth <= 0 || previousHeight <= 0) return;
+  if (previousWidth === width && previousHeight === height) return;
+
+  const seedable = snowfall as unknown as SeedableSnowfall;
+  const flakes = seedable.snowflakes;
+  if (!flakes) return;
+
+  const xRatio = width / previousWidth;
+  const yRatio = height / previousHeight;
+  for (const flake of flakes) {
+    flake.params.x *= xRatio;
+    flake.params.y *= yRatio;
+  }
+  seedable.render(0);
+}
+
 function SnowCanvas({ amount, pauseWhenUnfocused }: SnowfallProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const snowfallRef = useRef<SnowfallCanvas | null>(null);
@@ -77,8 +127,20 @@ function SnowCanvas({ amount, pauseWhenUnfocused }: SnowfallProps) {
       const width = canvas.offsetWidth;
       const height = canvas.offsetHeight;
       if (canvas.width !== width || canvas.height !== height) {
+        const previousWidth = canvas.width;
+        const previousHeight = canvas.height;
         canvas.width = width;
         canvas.height = height;
+        const snowfall = snowfallRef.current;
+        if (snowfall) {
+          scaleSnowflakes(
+            snowfall,
+            previousWidth,
+            previousHeight,
+            width,
+            height,
+          );
+        }
       }
     };
 
@@ -91,6 +153,7 @@ function SnowCanvas({ amount, pauseWhenUnfocused }: SnowfallProps) {
     window.addEventListener("resize", resize);
 
     const snowfall = new SnowfallCanvas(canvas, initialConfigRef.current);
+    seedSnowflakes(snowfall, 0);
     snowfallRef.current = snowfall;
 
     return () => {
@@ -102,7 +165,12 @@ function SnowCanvas({ amount, pauseWhenUnfocused }: SnowfallProps) {
   }, []);
 
   useEffect(() => {
-    snowfallRef.current?.updateConfig(config);
+    const snowfall = snowfallRef.current;
+    if (!snowfall) return;
+    const before =
+      (snowfall as unknown as SeedableSnowfall).snowflakes?.length ?? 0;
+    snowfall.updateConfig(config);
+    seedSnowflakes(snowfall, before);
   }, [config]);
 
   useEffect(() => {
@@ -115,7 +183,6 @@ function SnowCanvas({ amount, pauseWhenUnfocused }: SnowfallProps) {
     if (shouldPause) {
       snowfall.pause();
     } else {
-      // The engine measures time since its last frame, so reset it before resuming.
       const clock = snowfall as unknown as { lastUpdate: number };
       clock.lastUpdate = Date.now();
       snowfall.play();
