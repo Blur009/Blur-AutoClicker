@@ -5,6 +5,7 @@
 - seasonal 'events'. Almost as good as fortnite 'events'.
   - enabled during 1st of december to 31st of January.
   - can be disabled in the settings during the event time.
+- Anode section, can be turned off in settings.
 
 # v3.10.2 - 06.11.2026 (d.m.y)
 

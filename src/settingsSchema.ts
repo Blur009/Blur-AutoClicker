@@ -391,6 +391,10 @@ const SETTINGS_ONLY_FIELDS = {
     default: false,
     ui: { section: "appearance", control: "toggle" },
   },
+  anodeSectionEnabled: {
+    default: true,
+    ui: { section: "appearance", control: "toggle" },
+  },
   titleFont: {
     default: DEFAULT_TITLE_FONT,
     ui: { section: "appearance", control: "select" },

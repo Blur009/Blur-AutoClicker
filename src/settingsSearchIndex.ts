@@ -98,6 +98,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   },
   {
     tab: "appearance",
+    card: "Promotions",
+    label: "Anode Section",
+    hint: "Show the Anode link under Click Points.",
+  },
+  {
+    tab: "appearance",
     card: "Theme & Accent",
     label: "App Font",
     hint: "Any font on this PC, though some break the layout.",

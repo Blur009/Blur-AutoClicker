@@ -623,6 +623,11 @@ export default function AppearanceSection({
     [update, settings.fancyTitle],
   );
 
+  const handleAnodeSectionToggle = useCallback(
+    () => update({ anodeSectionEnabled: !settings.anodeSectionEnabled }),
+    [update, settings.anodeSectionEnabled],
+  );
+
   const handleTitleFontChange = useCallback(
     (next: string) => update({ titleFont: next }),
     [update],
@@ -956,6 +961,29 @@ export default function AppearanceSection({
             </div>
           </div>
         )}
+      </SettingsCard>
+
+      <SettingsCard
+        title="Promotions"
+        description="Other apps by the same developer."
+      >
+        <div className="settings-row">
+          <div className="settings-label-group">
+            <span className="settings-label">Anode Section</span>
+            <span className="settings-sublabel">
+              Show the Anode link under Click Points.
+            </span>
+          </div>
+          <div className="settings-toggle-wrapper">
+            <button
+              className={`settings-toggle ${settings.anodeSectionEnabled ? "on" : "off"}`}
+              onClick={handleAnodeSectionToggle}
+              aria-label="Anode Section"
+            >
+              <span className="settings-toggle-knob" />
+            </button>
+          </div>
+        </div>
       </SettingsCard>
     </>
   );
