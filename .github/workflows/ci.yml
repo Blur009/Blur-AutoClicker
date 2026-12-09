@@ -73,9 +73,14 @@ jobs:
           # The local runner keeps src-tauri/target; hosted runners start empty.
           clean: ${{ vars.CI_RUNNER == '' }}
 
-      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
-        with:
-          targets: x86_64-pc-windows-msvc
+      # Not dtolnay/rust-toolchain here: it runs its shell through bash, and
+      # the self-hosted Windows runner resolves that to WSL, which cannot read
+      # the Windows temp path. rustup in pwsh works on both runners.
+      - name: Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc --no-self-update
+          rustup default stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
