@@ -141,6 +141,9 @@ jobs:
     name: Submit to winget-pkgs
     runs-on: windows-latest
     needs: release
+    # winget is a separate channel. A submission hiccup must not mark the app
+    # release failed; the job still shows red and can be re-run.
+    continue-on-error: true
     if: ${{ startsWith(github.ref_name, 'v') && !contains(github.ref_name, '-') }}
     env:
       TAG_NAME: ${{ github.ref_name }}
@@ -263,6 +266,18 @@ jobs:
           }
           [System.IO.File]::AppendAllText($locale.FullName, "ReleaseNotes: |-`n" + ($body -join "`n") + "`n")
           Write-Host "ReleaseNotes added ($($body.Count) lines)"
+
+      - name: Sync winget fork
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_CREATE_GITHUB_TOKEN }}
+        run: |
+          $owner = gh api user --jq .login
+          Write-Host "Syncing $owner/winget-pkgs with upstream"
+          gh api -X POST "repos/$owner/winget-pkgs/merge-upstream" -f branch=master | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not sync $owner/winget-pkgs. Open https://github.com/$owner/winget-pkgs and sync master, then re-run this job."
+          }
 
       - name: Submit to winget-pkgs
         shell: pwsh
