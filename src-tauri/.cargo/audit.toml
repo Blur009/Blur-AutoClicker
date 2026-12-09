@@ -26,4 +26,8 @@ ignore = [
   # zstd::stream::write::Decoder, which zip 0.6.6 never uses; it uses
   # read::Decoder and write::Encoder.
   "RUSTSEC-2026-0403",
+
+  # zip 0.6.6 is build-only; these need vendored extraction.
+  "RUSTSEC-2026-0545",
+  "RUSTSEC-2026-0548",
 ]

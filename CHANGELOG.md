@@ -1,5 +1,15 @@
 # UNRELEASED
 
+# v3.10.3 - 09.12.2026 (d.m.y)
+
+## New 
+
+- seasonal 'events'. Almost as good as fortnite 'events'.
+  - enabled during 1st of december to 31st of January.
+  - can be disabled in the settings during the event time.
+- Anode section, can be turned off in settings.
+- btw, report any issues and ideas you have to my discord (link in settings). Im running out of Ideas and bug reports :)
+
 # v3.10.2 - 06.11.2026 (d.m.y)
 
 ## New

@@ -48,11 +48,14 @@ jobs:
           node-version: 24
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
-        with:
-          targets: x86_64-pc-windows-msvc
+      - name: Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc --no-self-update
+          rustup default stable
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: vars.RELEASE_RUNNER == ''
         with:
           workspaces: "./src-tauri -> target"
 
@@ -199,6 +202,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           ASSET_URL: ${{ steps.asset.outputs.url }}
         run: |
+          # A persistent runner keeps the old manifests, and the steps below append.
+          if (Test-Path ./winget-manifests) { Remove-Item ./winget-manifests -Recurse -Force }
           $attempts = 4
           for ($i = 1; $i -le $attempts; $i++) {
             .\wingetcreate.exe update Blur009.BlurAutoClicker `
@@ -213,6 +218,51 @@ jobs:
             if (Test-Path ./winget-manifests) { Remove-Item ./winget-manifests -Recurse -Force }
           }
           throw "wingetcreate update failed after $attempts attempts"
+
+      - name: Set the Apps and Features DisplayVersion
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $installer = Get-ChildItem ./winget-manifests -Recurse -Filter "*.installer.yaml" | Select-Object -First 1
+          if (-not $installer) { throw 'No installer manifest found to patch' }
+          # wingetcreate copies DisplayVersion from the previous manifest instead
+          # of reading the new installer, so the index rejects the PR as an overlap.
+          $patched = Get-Content $installer.FullName | ForEach-Object {
+            if ($_ -match '^(\s*)DisplayVersion:\s') { "$($Matches[1])DisplayVersion: $env:VERSION" } else { $_ }
+          }
+          Set-Content -Path $installer.FullName -Value $patched
+          $found = Select-String -Path $installer.FullName -Pattern "DisplayVersion: $([regex]::Escape($env:VERSION))$"
+          if (-not $found) { throw "DisplayVersion was not set to $env:VERSION" }
+          Write-Host "DisplayVersion set to $env:VERSION"
+
+      - name: Add ReleaseNotes to the locale manifest
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $locale = Get-ChildItem ./winget-manifests -Recurse -Filter "*.locale.*.yaml" | Select-Object -First 1
+          if (-not $locale) { throw 'No locale manifest found to add ReleaseNotes' }
+          $lines = (Get-Content CHANGELOG.md -Raw) -split [char]10 | ForEach-Object { $_.TrimEnd() }
+          $start = -1
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].StartsWith("# v$env:VERSION ")) { $start = $i; break }
+          }
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $env:VERSION" }
+          $end = $lines.Count
+          for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].StartsWith("# v")) { $end = $i; break }
+          }
+          $first = $start + 1
+          while ($first -lt $end -and $lines[$first].Trim().Length -eq 0) { $first++ }
+          # Indent blank lines too, an unindented one ends the YAML block scalar.
+          $body = @()
+          for ($i = $first; $i -lt $end; $i++) {
+            $line = $lines[$i]
+            if ($line.Trim().Length -eq 0) { $body += '  ' } else { $body += '  ' + ($line -replace "`t", '    ') }
+          }
+          [System.IO.File]::AppendAllText($locale.FullName, "ReleaseNotes: |-`n" + ($body -join "`n") + "`n")
+          Write-Host "ReleaseNotes added ($($body.Count) lines)"
 
       - name: Submit to winget-pkgs
         shell: pwsh

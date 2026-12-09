@@ -29,6 +29,8 @@ import {
 } from "./backgroundMedia";
 import ElevationPrompt from "./components/ElevationPrompt";
 import DonationPrompt from "./components/DonationPrompt";
+import Snowfall from "./components/Snowfall";
+import { SNOW_SEASON_ACTIVE_AT_LAUNCH } from "./seasonal";
 import UpdateBanner from "./components/Updatebanner";
 import {
   buildHotkeyWithHeld,
@@ -113,7 +115,7 @@ function getPanelSize(tab: Tab, hasUpdate: boolean, firstRunOpen: boolean) {
   }
   if (tab === "settings") return { width: 700, height: 720 + extra };
   if (tab === "zones") return { width: 700, height: 700 + extra };
-  if (tab === "click-points") return { width: 550, height: 600 + extra };
+  if (tab === "click-points") return { width: 550, height: 660 + extra };
   return { width: 900, height: 469 + extra };
 }
 
@@ -2060,6 +2062,12 @@ export default function App() {
             // Ensure hidden video from previous error becomes visible again when src changes
             (e.currentTarget as HTMLVideoElement).style.display = "";
           }}
+        />
+      )}
+      {settings.snowEnabled && SNOW_SEASON_ACTIVE_AT_LAUNCH && (
+        <Snowfall
+          amount={settings.snowAmount}
+          pauseWhenUnfocused={settings.snowPauseWhenUnfocused}
         />
       )}
       <TitleBar

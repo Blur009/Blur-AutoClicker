@@ -1,7 +1,11 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
 import "../advanced/sections/shared.css";
 import "./ClickPointsPanel.css";
 import type { Settings } from "../../../store";
 import ClickPointsContent from "./ClickPointsContent";
+
+// App-specific referral entry path.
+const ANODE_URL = "https://anode.blur009.com/BlurAutoClicker";
 
 interface Props {
   settings: Settings;
@@ -31,6 +35,22 @@ function ClickPointsPanel({
           activeClickPointIndex={activeClickPointIndex}
           activeClickPointTick={activeClickPointTick}
         />
+        {settings.anodeSectionEnabled ? (
+          <div className="adv-sectioncontainer adv-anode-card">
+            <div className="adv-anode-bg" aria-hidden="true" />
+            <div className="adv-anode-copy">
+              <span className="adv-card-title">Need more macro features</span>
+              <span className="adv-anode-sub">Macro app developed by me</span>
+            </div>
+            <button
+              type="button"
+              className="adv-secondary-btn adv-anode-btn"
+              onClick={() => void openUrl(ANODE_URL)}
+            >
+              Download Anode
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

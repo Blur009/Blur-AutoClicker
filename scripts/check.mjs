@@ -31,7 +31,7 @@ const C = {
 };
 const TAG = { pass: "PASS", warn: "WARN", fail: "FAIL" };
 
-/** @typedef {{ name: string, cmd: string[], warn?: RegExp[], fix?: string[] }} Check */
+/** @typedef {{ name: string, cmd: string[], cwd?: string, warn?: RegExp[], fix?: string[], optional?: boolean, cleanGitEnv?: boolean }} Check */
 
 /** @type {Check[]} */
 const CHECKS = [
@@ -79,6 +79,13 @@ const CHECKS = [
     fix: ["cargo", "fmt", "--manifest-path", "src-tauri/Cargo.toml"],
   },
   { name: "npm audit", cmd: ["npm", "audit"], fix: ["npm", "audit", "fix"] },
+  {
+    name: "cargo audit",
+    cmd: ["cargo", "audit"],
+    cwd: "src-tauri",
+    optional: true,
+    cleanGitEnv: true,
+  },
 ];
 
 /**
@@ -87,16 +94,39 @@ const CHECKS = [
  */
 function run(c) {
   const t0 = Date.now();
+  const env = { ...process.env };
+  if (c.cleanGitEnv) {
+    // git hooks hand these to children; the advisory DB fetch is its own repo.
+    for (const key of [
+      "GIT_DIR",
+      "GIT_WORK_TREE",
+      "GIT_INDEX_FILE",
+      "GIT_OBJECT_DIRECTORY",
+      "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ]) {
+      delete env[key];
+    }
+  }
   const r = spawnSync(c.cmd[0], c.cmd.slice(1), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     shell: true,
+    cwd: c.cwd,
+    env,
   });
   const ms = Date.now() - t0;
-  const out = r.error ? String(r.error) : (r.stdout || "") + (r.stderr || "");
+  let out = r.error ? String(r.error) : (r.stdout || "") + (r.stderr || "");
   let status = "pass";
   if (r.status !== 0) status = "fail";
   else if (c.warn && c.warn.some((re) => re.test(out))) status = "warn";
+  if (
+    status === "fail" &&
+    c.optional &&
+    /no such command|not found|ENOENT/i.test(out)
+  ) {
+    status = "warn";
+    out += "\nInstall it with `cargo install cargo-audit --locked`.";
+  }
   return {
     name: c.name,
     cmd: c.cmd.join(" "),
