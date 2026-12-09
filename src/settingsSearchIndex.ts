@@ -171,6 +171,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   },
   {
     tab: "appearance",
+    card: "Seasonal",
+    label: "Pause When Unfocused",
+    hint: "can help cpu usage.",
+  },
+  {
+    tab: "appearance",
     card: "Status Bar",
     label: "Preset Name",
     hint: "Show the active preset on the left of the status bar.",
@@ -181,6 +187,13 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     label: "Scale",
     hint: "The same control sits at the bottom right of the status bar. 10% per click, 25% with Shift, 50% with Ctrl+Shift. Click the number to reset to 100%.",
   },
+  {
+    tab: "appearance",
+    card: "Seasonal",
+    label: "Snow",
+    hint: "Falls behind the panels until January 31.",
+  },
+  { tab: "appearance", card: "Seasonal", label: "Snow Amount", hint: null },
   {
     tab: "appearance",
     card: "Status Bar",

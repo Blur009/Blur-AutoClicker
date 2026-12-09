@@ -24,6 +24,7 @@ import {
   DEFAULT_TITLE_FONT,
 } from "../../../../settingsSchema";
 import type { IconColor, IconTheme } from "../../../../settingsSchema";
+import { SNOW_SEASON_ACTIVE_AT_LAUNCH } from "../../../../seasonal";
 import type { Settings } from "../../../../store";
 import ColorPicker from "../../../ColorPicker";
 import UiScaleControl from "../../../UiScaleControl";
@@ -627,8 +628,87 @@ export default function AppearanceSection({
     [update],
   );
 
+  const handleSnowToggle = useCallback(
+    () => update({ snowEnabled: !settings.snowEnabled }),
+    [update, settings.snowEnabled],
+  );
+
+  const handleSnowAmountChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) =>
+      update({ snowAmount: Number(e.target.value) }),
+    [update],
+  );
+
+  const handleSnowPauseToggle = useCallback(
+    () =>
+      update({
+        snowPauseWhenUnfocused: !settings.snowPauseWhenUnfocused,
+      }),
+    [update, settings.snowPauseWhenUnfocused],
+  );
+
   return (
     <>
+      {SNOW_SEASON_ACTIVE_AT_LAUNCH && (
+        <SettingsCard title="Seasonal">
+          <div className="settings-row">
+            <div className="settings-label-group">
+              <span className="settings-label">Snow</span>
+              <span className="settings-sublabel">
+                Falls behind the panels until January 31.
+              </span>
+            </div>
+            <div className="settings-toggle-wrapper">
+              <button
+                className={`settings-toggle ${settings.snowEnabled ? "on" : "off"}`}
+                onClick={handleSnowToggle}
+                aria-label="Snow"
+              >
+                <span className="settings-toggle-knob" />
+              </button>
+            </div>
+          </div>
+          {settings.snowEnabled && (
+            <>
+              <div className="settings-row">
+                <div className="settings-label-group">
+                  <span className="settings-label">Snow Amount</span>
+                </div>
+                <div className="settings-opacity-controls">
+                  <input
+                    type="range"
+                    className="settings-opacity-slider"
+                    min="1"
+                    max="250"
+                    value={settings.snowAmount}
+                    onChange={handleSnowAmountChange}
+                    aria-label="Snow amount"
+                  />
+                  <span className="settings-slider-value">
+                    {settings.snowAmount}
+                  </span>
+                </div>
+              </div>
+              <div className="settings-row">
+                <div className="settings-label-group">
+                  <span className="settings-label">Pause When Unfocused</span>
+                  <span className="settings-sublabel">can help cpu usage.</span>
+                </div>
+                <div className="settings-toggle-wrapper">
+                  <button
+                    className={`settings-toggle ${settings.snowPauseWhenUnfocused ? "on" : "off"}`}
+                    onClick={handleSnowPauseToggle}
+                    aria-label="Pause snow when unfocused"
+                  >
+                    <span className="settings-toggle-knob" />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </SettingsCard>
+      )}
+
       <ThemeAccentCard
         settings={settings}
         update={update}

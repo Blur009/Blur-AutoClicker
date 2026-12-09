@@ -29,6 +29,8 @@ import {
 } from "./backgroundMedia";
 import ElevationPrompt from "./components/ElevationPrompt";
 import DonationPrompt from "./components/DonationPrompt";
+import Snowfall from "./components/Snowfall";
+import { SNOW_SEASON_ACTIVE_AT_LAUNCH } from "./seasonal";
 import UpdateBanner from "./components/Updatebanner";
 import {
   buildHotkeyWithHeld,
@@ -2060,6 +2062,12 @@ export default function App() {
             // Ensure hidden video from previous error becomes visible again when src changes
             (e.currentTarget as HTMLVideoElement).style.display = "";
           }}
+        />
+      )}
+      {settings.snowEnabled && SNOW_SEASON_ACTIVE_AT_LAUNCH && (
+        <Snowfall
+          amount={settings.snowAmount}
+          pauseWhenUnfocused={settings.snowPauseWhenUnfocused}
         />
       )}
       <TitleBar

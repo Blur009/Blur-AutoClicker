@@ -182,6 +182,27 @@ body {
   z-index: 1;
 }
 
+.app-root > .app-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  contain: layout paint;
+  isolation: isolate;
+}
+
+.app-snow canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.app-root[data-minimized] .app-snow {
+  display: none;
+}
+
 .app-root > .confirm-dialog-backdrop,
 .app-root > .update-preview-backdrop,
 .app-root > .donation-prompt-backdrop {

@@ -39,6 +39,7 @@ src-tauri/resources/*
 *.pi
 # No, this is not to capture your screen, its to get screenshots of each tab in the autoclicker in light & dark mode without having to do it manually.
 .screenshot-tool/
+.codebase-index
 
 # -- OS files --
 .DS_Store

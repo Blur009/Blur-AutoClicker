@@ -128,8 +128,13 @@ export function buildIndex(root = process.cwd()) {
       staticLabels += 1;
 
       const subAt = source.indexOf('className="settings-sublabel', textStart);
+      const nextLabelAt = source.indexOf(
+        'className="settings-label"',
+        textStart,
+      );
+      const rowEnd = nextLabelAt === -1 ? source.length : nextLabelAt;
       let hint = null;
-      if (subAt !== -1 && subAt - textStart < 900) {
+      if (subAt !== -1 && subAt < rowEnd && subAt - textStart < 900) {
         const subStart = source.indexOf(">", subAt);
         if (subStart !== -1) hint = readStaticText(source, subStart + 1);
       }

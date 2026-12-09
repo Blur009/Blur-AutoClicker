@@ -4,6 +4,7 @@ import {
   searchSettings,
   type SettingsSearchResult,
 } from "../../../settingsSearch";
+import { SNOW_SEASON_ACTIVE_AT_LAUNCH } from "../../../seasonal";
 import {
   lookFromPointer,
   lookTransform,
@@ -23,6 +24,11 @@ const TAB_LABELS: Record<string, string> = {
   dev: "Dev tools",
 };
 
+// The Seasonal card is not rendered outside its date range.
+const SEARCH_INDEX = SNOW_SEASON_ACTIVE_AT_LAUNCH
+  ? SETTINGS_SEARCH_INDEX
+  : SETTINGS_SEARCH_INDEX.filter((entry) => entry.card !== "Seasonal");
+
 /** Only matched settings are rendered; nothing else follows the query. */
 export function SettingsSearchResults({
   query,
@@ -31,10 +37,7 @@ export function SettingsSearchResults({
   query: string;
   onSelect: (result: SettingsSearchResult) => void;
 }) {
-  const results = useMemo(
-    () => searchSettings(SETTINGS_SEARCH_INDEX, query),
-    [query],
-  );
+  const results = useMemo(() => searchSettings(SEARCH_INDEX, query), [query]);
 
   if (results.length === 0) {
     return <SettingsSearchEmpty query={query} />;

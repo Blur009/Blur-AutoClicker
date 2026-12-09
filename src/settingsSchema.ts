@@ -501,6 +501,19 @@ const SETTINGS_ONLY_FIELDS = {
     default: "",
     ui: { section: "appearance", control: "custom" },
   },
+  snowEnabled: {
+    default: true,
+    ui: { section: "appearance", control: "toggle" },
+  },
+  snowAmount: {
+    default: 100,
+    limit: { min: 1, max: 250 },
+    ui: { section: "appearance", control: "number" },
+  },
+  snowPauseWhenUnfocused: {
+    default: true,
+    ui: { section: "appearance", control: "toggle" },
+  },
   alwaysOnTop: {
     default: false,
     ui: { section: "behavior", control: "toggle" },
