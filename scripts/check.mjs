@@ -31,7 +31,7 @@ const C = {
 };
 const TAG = { pass: "PASS", warn: "WARN", fail: "FAIL" };
 
-/** @typedef {{ name: string, cmd: string[], cwd?: string, warn?: RegExp[], fix?: string[], optional?: boolean }} Check */
+/** @typedef {{ name: string, cmd: string[], cwd?: string, warn?: RegExp[], fix?: string[], optional?: boolean, cleanGitEnv?: boolean }} Check */
 
 /** @type {Check[]} */
 const CHECKS = [
@@ -84,6 +84,7 @@ const CHECKS = [
     cmd: ["cargo", "audit"],
     cwd: "src-tauri",
     optional: true,
+    cleanGitEnv: true,
   },
 ];
 
@@ -93,11 +94,25 @@ const CHECKS = [
  */
 function run(c) {
   const t0 = Date.now();
+  const env = { ...process.env };
+  if (c.cleanGitEnv) {
+    // git hooks hand these to children; the advisory DB fetch is its own repo.
+    for (const key of [
+      "GIT_DIR",
+      "GIT_WORK_TREE",
+      "GIT_INDEX_FILE",
+      "GIT_OBJECT_DIRECTORY",
+      "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    ]) {
+      delete env[key];
+    }
+  }
   const r = spawnSync(c.cmd[0], c.cmd.slice(1), {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     shell: true,
     cwd: c.cwd,
+    env,
   });
   const ms = Date.now() - t0;
   let out = r.error ? String(r.error) : (r.stdout || "") + (r.stderr || "");
