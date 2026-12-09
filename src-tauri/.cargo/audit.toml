@@ -26,4 +26,11 @@ ignore = [
   # zstd::stream::write::Decoder, which zip 0.6.6 never uses; it uses
   # read::Decoder and write::Encoder.
   "RUSTSEC-2026-0403",
+
+  # AES entries in zip 0.6.6 skip authentication when the data ends early, and
+  # ZipStreamReader can extract under local-header names. Both need the
+  # extraction paths that crashpad-rs-sys only uses for `vendored`; we build
+  # with `prebuilt`.
+  "RUSTSEC-2026-0545",
+  "RUSTSEC-2026-0548",
 ]
