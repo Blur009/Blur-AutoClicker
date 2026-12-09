@@ -4,8 +4,7 @@ import "./ClickPointsPanel.css";
 import type { Settings } from "../../../store";
 import ClickPointsContent from "./ClickPointsContent";
 
-// App-specific entry path: the Anode site redirects this to the homepage and
-// can count the visits as Blur AutoClicker referrals.
+// App-specific referral entry path.
 const ANODE_URL = "https://anode.blur009.com/BlurAutoClicker";
 
 interface Props {

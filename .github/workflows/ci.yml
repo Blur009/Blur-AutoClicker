@@ -60,30 +60,22 @@ jobs:
 
   rust:
     name: Rust (fmt + test)
-    # CI_RUNNER (repository variable) points at the local runner for pushes,
-    # e.g. ["self-hosted","Windows","X64","blur-release"]. Fork PRs are
-    # pull_request events and stay on the hosted runner, so untrusted code
-    # never runs on the self-hosted machine. Leave the variable unset to use
-    # windows-latest everywhere.
+    # Run Rust CI on the local runner for pushes; PRs stay hosted.
     runs-on: ${{ (github.event_name == 'push' && vars.CI_RUNNER) && fromJSON(vars.CI_RUNNER) || 'windows-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The local runner keeps src-tauri/target; hosted runners start empty.
           clean: ${{ vars.CI_RUNNER == '' }}
 
-      # Not dtolnay/rust-toolchain here: it runs its shell through bash, and
-      # the self-hosted Windows runner resolves that to WSL, which cannot read
-      # the Windows temp path. rustup in pwsh works on both runners.
+      # WSL bash cannot read Windows temp paths; use rustup in pwsh.
       - name: Rust toolchain
         shell: pwsh
         run: |
           rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc --no-self-update
           rustup default stable
 
-      # The local runner keeps src-tauri/target between runs, so its cache save
-      # is 14 minutes of upload for nothing.
+      # Local runner keeps target; skip the cache upload.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         if: vars.CI_RUNNER == ''
         with:
