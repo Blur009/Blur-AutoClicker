@@ -53,7 +53,7 @@
     "jsdom": "^31.2.0",
     "lefthook": "^2.2.2",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
