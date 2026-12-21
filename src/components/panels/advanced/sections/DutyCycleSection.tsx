@@ -14,7 +14,7 @@ interface Props {
 
 export default function DutyCycleSection({ settings, update }: Props) {
   return (
-    <div className="adv-sectioncontainer adv-basic-card">
+    <div className="adv-sectioncontainer adv-basic-card adv-card--duty">
       <div className="adv-card-header">
         <div
           style={{

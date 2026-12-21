@@ -13,6 +13,7 @@ import {
   type ClickInterval,
 } from "../../settingsSchema";
 import { AdvDropdown } from "./advanced/sections/shared";
+import { holdModePatch } from "../../cadence";
 import "./advanced/AdvancedPanel.css";
 import {
   INTERVAL_OPTIONS,
@@ -80,6 +81,11 @@ interface Props {
   update: (patch: Partial<Settings>) => void;
 }
 
+const SIMPLE_CADENCE_OPTIONS = [
+  ...SIMPLE_RATE_INPUT_MODE_OPTIONS,
+  { value: "hold", label: "Hold" },
+] as const;
+
 export default function SimpleCadenceInput({ settings, update }: Props) {
   const maxClickSpeed = useMemo(
     () => getMaxClickSpeed(settings.extendedClickSpeedLimit),
@@ -124,9 +130,25 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
     [updateSimpleCadence],
   );
 
+  const cadenceChoice =
+    settings.dutyCycleMode === "Hold" ? "hold" : settings.rateInputMode;
+
   const handleRateModeChange = useCallback(
-    (value: string) =>
-      switchCadenceMode(value as RateInputMode, settings, update),
+    (value: string) => {
+      if (value === "hold") {
+        update(holdModePatch(settings, true));
+        return;
+      }
+      const restore = holdModePatch(settings, false);
+      const restored: Settings = { ...settings, ...restore };
+      if (value === restored.rateInputMode) {
+        update(restore);
+        return;
+      }
+      switchCadenceMode(value as RateInputMode, restored, (patch) =>
+        update({ ...restore, ...patch }),
+      );
+    },
     [settings, update],
   );
 
@@ -334,8 +356,17 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
 
   return (
     <div className="InputBox cadence-box simple-cadence-box">
-      {settings.rateInputMode === "rate" ? (
-        <div className="simple-cadence-row">
+      {cadenceChoice === "hold" ? (
+        <div className="simple-cadence-row simple-reveal">
+          <AdvDropdown
+            value={cadenceChoice}
+            options={SIMPLE_CADENCE_OPTIONS}
+            allowWindowOverflow
+            onChange={handleRateModeChange}
+          />
+        </div>
+      ) : settings.rateInputMode === "rate" ? (
+        <div className="simple-cadence-row simple-reveal">
           <input
             type="text"
             inputMode="decimal"
@@ -367,14 +398,14 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
           />
           <div className="vertical-devider vertical-devider--stretch" />
           <AdvDropdown
-            value={settings.rateInputMode}
-            options={SIMPLE_RATE_INPUT_MODE_OPTIONS}
+            value={cadenceChoice}
+            options={SIMPLE_CADENCE_OPTIONS}
             allowWindowOverflow
             onChange={handleRateModeChange}
           />
         </div>
       ) : (
-        <div className="simple-cadence-row">
+        <div className="simple-cadence-row simple-reveal">
           <div className="simple-duration-group">
             <DurationField
               className="simple-duration-chip"
@@ -425,8 +456,8 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
           <span className="simple-control-label">Per Click</span>
           <div className="vertical-devider vertical-devider--stretch" />
           <AdvDropdown
-            value={settings.rateInputMode}
-            options={SIMPLE_RATE_INPUT_MODE_OPTIONS}
+            value={cadenceChoice}
+            options={SIMPLE_CADENCE_OPTIONS}
             allowWindowOverflow
             onChange={handleRateModeChange}
           />
