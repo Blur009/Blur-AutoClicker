@@ -859,6 +859,17 @@ fn check_abort(config: &ClickerConfig, start_time: Instant) -> Option<String> {
     None
 }
 
+/// Whether the cursor is in a pause zone right now. The click loop only checks
+/// zones between cycles, so this is what lets a press that is still being held
+/// (a long duty cycle, or Hold mode) let go as soon as the cursor enters one.
+fn cursor_in_pause_zone(config: &ClickerConfig) -> bool {
+    config.stop_zones_enabled
+        && matches!(
+            current_cursor_position().and_then(|cursor| detect_stop_zones(cursor, config)),
+            Some((crate::engine::ZoneAction::Pause, _))
+        )
+}
+
 fn update_target(
     config: &ClickerConfig,
     ctx: &ClickerContext,
@@ -1295,6 +1306,8 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
     }
 
     // Normal mode (mouse or keyboard with <100% duty)
+    // Entering a pause zone also cuts the current cycle short (releasing any held press).
+    let should_cut_cycle = || should_abort() || cursor_in_pause_zone(&config);
     while control.is_active() {
         if config.limit > 0 && st.click_count >= config.limit as i64 {
             st.stop_reason = format!("Click limit reached ({})", config.limit);
@@ -1340,13 +1353,23 @@ pub fn start_clicker(config: ClickerConfig, control: RunControl) -> RunOutcome {
         }
 
         if clicker_state.paused.load(Ordering::SeqCst) || zone_paused {
+            // Resume on a fresh cycle once the pause ends, instead of waiting
+            // out whatever was left of the cycle the pause cut short.
+            st.next_batch_time = Instant::now();
             std::thread::sleep(std::time::Duration::from_millis(10));
             continue;
         }
 
         update_target(&config, &ctx, &mut rng, &mut st);
 
-        if !run_batch(&config, &ctx, &mut rng, &mut st, &control, &should_abort) {
+        if !run_batch(
+            &config,
+            &ctx,
+            &mut rng,
+            &mut st,
+            &control,
+            &should_cut_cycle,
+        ) {
             if control.is_active() && !st.stop_reason_finalized {
                 st.stop_reason = format!("Click limit reached ({})", config.limit);
             }
@@ -1775,6 +1798,47 @@ mod tests {
         assert_eq!(batch.double_cycles, 1);
         assert_eq!(batch.single_cycles, 0);
         assert_eq!(batch.physical_clicks, 2);
+    }
+
+    fn zone(x: i32, action: crate::engine::ZoneAction) -> crate::engine::StopZoneConfig {
+        crate::engine::StopZoneConfig {
+            rect: VirtualScreenRect::new(x, 0, 100, 100),
+            action,
+        }
+    }
+
+    #[test]
+    fn a_held_press_is_cut_only_inside_a_pause_zone() {
+        use crate::engine::ZoneAction;
+
+        let mut config = sample_config();
+        config.stop_zones_enabled = true;
+        config.stop_zones = vec![
+            zone(0, ZoneAction::Pause),
+            zone(50, ZoneAction::Start),
+            zone(400, ZoneAction::Stop),
+        ];
+
+        // Plain pause zone.
+        assert!(matches!(
+            detect_stop_zones((10, 10), &config),
+            Some((ZoneAction::Pause, _))
+        ));
+        // A start zone on top of it wins, same as at the top of the click loop.
+        assert!(!matches!(
+            detect_stop_zones((60, 10), &config),
+            Some((ZoneAction::Pause, _))
+        ));
+        // Stop zones are already handled by the failsafe check.
+        assert!(!matches!(
+            detect_stop_zones((450, 10), &config),
+            Some((ZoneAction::Pause, _))
+        ));
+        // Outside every zone.
+        assert!(!matches!(
+            detect_stop_zones((300, 300), &config),
+            Some((ZoneAction::Pause, _))
+        ));
     }
 
     #[test]

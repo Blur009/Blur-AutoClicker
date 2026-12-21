@@ -13,6 +13,7 @@
 ## Fixed
 
 - Simple mode: going from rate or interval to Hold and back restores the rate and interval you had, instead of setting them to 1 per day.
+- Fixed pause zones not releasing a held mouse button or key. [#459](https://github.com/Blur009/Blur-AutoClicker/pull/459)
 
 # v3.10.3 - 09.12.2026 (d.m.y)
 
