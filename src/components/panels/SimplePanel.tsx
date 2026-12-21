@@ -1,4 +1,5 @@
 import {
+  useState,
   type CSSProperties,
   type ChangeEvent,
   type ReactNode,
@@ -12,12 +13,14 @@ import { MODE_OPTIONS, SETTINGS_LIMITS } from "../../settingsSchema";
 import { isAlphabeticKeyboardKey } from "../../keyboardKeyCase";
 import { conflictsWithAutoPressKey } from "../../hotkeys";
 import KeyCaptureInput from "../KeyCaptureInput";
-import { AdvDropdown } from "./advanced/sections/shared";
+import { AdvDropdown, ToggleBtn } from "./advanced/sections/shared";
 import "./SimplePanel.css";
 
 interface SimplePanelProps {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
+  onOpenLimits?: () => void;
+  holdLayout?: boolean;
 }
 
 function normalizeRaw(raw: string) {
@@ -61,6 +64,12 @@ const CLICK_MODE_OPTIONS = MODE_OPTIONS.map((mode) => ({
 }));
 
 const MOUSE_BUTTONS = ["Left", "Middle", "Right"] as const;
+
+const TIME_UNIT_WORDS: Record<Settings["timeLimitUnit"], string> = {
+  s: "seconds",
+  m: "minutes",
+  h: "hours",
+};
 
 const HOTKEY_INPUT_STYLE: CSSProperties = { width: "90px" };
 
@@ -139,7 +148,12 @@ function NumberField({
   );
 }
 
-function SimplePanel({ settings, update }: SimplePanelProps) {
+function SimplePanel({
+  settings,
+  update,
+  onOpenLimits,
+  holdLayout = settings.dutyCycleMode === "Hold",
+}: SimplePanelProps) {
   const canToggleKeyboardKeyCase = isAlphabeticKeyboardKey(
     settings.keyboardKey,
   );
@@ -159,6 +173,11 @@ function SimplePanel({ settings, update }: SimplePanelProps) {
       settings.keyboardKey,
       keyboardKeyCaseIsUpper,
     );
+  const limitsOn = settings.clickLimitEnabled || settings.timeLimitEnabled;
+  const [limitPopoverOpen, setLimitPopoverOpen] = useState(false);
+  const limitDescription = settings.clickLimitEnabled
+    ? `Stops after ${settings.clickLimit.toLocaleString()} ${settings.clickLimit === 1 ? "click" : "clicks"}`
+    : `Stops after ${settings.timeLimit} ${TIME_UNIT_WORDS[settings.timeLimitUnit]}`;
   const hotkeyConflicts = hasConflict ? ["Auto-press key"] : [];
   const autoPressKeyConflicts = hasConflict ? ["Hotkey"] : [];
 
@@ -166,8 +185,51 @@ function SimplePanel({ settings, update }: SimplePanelProps) {
     <div className="vcontainer simple-panel">
       <div className="hcontainer simple-row simple-row--top">
         <div className="simple-row-item">
-          <CadenceInput settings={settings} update={update} variant="simple" />
+          <CadenceInput
+            settings={{
+              ...settings,
+              dutyCycleMode: holdLayout ? "Hold" : settings.dutyCycleMode,
+            }}
+            update={update}
+            variant="simple"
+          />
         </div>
+
+        {limitsOn && (
+          <div className="simple-limits-anchor simple-row-item">
+            <button
+              type="button"
+              className="InputBox simple-limits-box"
+              aria-label="Limit in place"
+              onPointerEnter={() => setLimitPopoverOpen(true)}
+              onPointerLeave={() => setLimitPopoverOpen(false)}
+              onFocus={() => setLimitPopoverOpen(true)}
+              onBlur={() => setLimitPopoverOpen(false)}
+              onClick={() => {
+                setLimitPopoverOpen(false);
+                onOpenLimits?.();
+              }}
+            >
+              <svg
+                className="Icon simple-limits-icon"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                stroke="none"
+                aria-label="Limits are on"
+                role="img"
+              >
+                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+              </svg>
+            </button>
+            {limitPopoverOpen && (
+              <div className="simple-limits-popover" role="tooltip">
+                {limitDescription}
+              </div>
+            )}
+          </div>
+        )}
 
         <ControlBox className="simple-hotkey-box simple-row-item">
           <div className="faderbox simple-hotkey-field">
@@ -324,27 +386,51 @@ function SimplePanel({ settings, update }: SimplePanelProps) {
           )}
         </ControlBox>
 
-        <ControlBox className="simple-row-item">
-          <NumberField
-            label="Duty Cycle"
-            value={settings.dutyCycle}
-            min={SETTINGS_LIMITS.dutyCycle.min!}
-            max={SETTINGS_LIMITS.dutyCycle.max!}
-            onChange={(next) => update({ dutyCycle: next })}
-            width={dynamicChWidth(settings.dutyCycle)}
-          />
-        </ControlBox>
+        {!holdLayout && (
+          <ControlBox className="simple-row-item simple-reveal">
+            <NumberField
+              label="Duty Cycle"
+              value={settings.dutyCycle}
+              min={SETTINGS_LIMITS.dutyCycle.min!}
+              max={SETTINGS_LIMITS.dutyCycle.max!}
+              onChange={(next) => update({ dutyCycle: next })}
+              width={dynamicChWidth(settings.dutyCycle)}
+            />
+          </ControlBox>
+        )}
 
-        <ControlBox className="simple-row-item">
-          <NumberField
-            label="Speed Randomization"
-            value={settings.speedRandomization}
-            min={SETTINGS_LIMITS.speedRandomization.min!}
-            max={SETTINGS_LIMITS.speedRandomization.max!}
-            onChange={(next) => update({ speedRandomization: next })}
-            width={dynamicChWidth(settings.speedRandomization)}
-          />
-        </ControlBox>
+        {!holdLayout && (
+          <ControlBox
+            className={`simple-row-item simple-reveal${settings.speedRandomizationEnabled ? "" : " simple-control-box--disabled"}`}
+          >
+            {settings.speedRandomizationEnabled ? (
+              <NumberField
+                label="Speed Randomization"
+                value={settings.speedRandomization}
+                min={SETTINGS_LIMITS.speedRandomization.min!}
+                max={SETTINGS_LIMITS.speedRandomization.max!}
+                onChange={(next) => update({ speedRandomization: next })}
+                width={dynamicChWidth(settings.speedRandomization)}
+              />
+            ) : (
+              <div className="simple-rand-off">
+                <span className="simple-control-label simple-rand-name">
+                  Speed Randomization
+                </span>
+                <span
+                  className="simple-rand-overlay"
+                  onClick={() => update({ speedRandomizationEnabled: true })}
+                >
+                  <span className="simple-control-label">Disabled</span>
+                  <ToggleBtn
+                    value={false}
+                    onChange={(on) => update({ speedRandomizationEnabled: on })}
+                  />
+                </span>
+              </div>
+            )}
+          </ControlBox>
+        )}
       </div>
     </div>
   );

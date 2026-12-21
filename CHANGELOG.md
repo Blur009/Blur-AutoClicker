@@ -1,7 +1,18 @@
 # UNRELEASED
 
+## New
+
+- Simple mode: Hold is now an option in the rate/interval dropdown.
+- Simple mode: a shield box appears between the clicks-per box and the hotkey while limits are on. Click it to jump to the Limits card in Advanced.
+- Simple mode: Speed Randomization greys out while disabled.
+
+## Changed
+
+- Advanced mode: in Hold mode the Click Speed card shows "Disabled while in Hold mode". Hovering it flashes the Duty Cycle card.
+
 ## Fixed
 
+- Simple mode: going from rate or interval to Hold and back restores the rate and interval you had, instead of setting them to 1 per day.
 - Fixed pause zones not releasing a held mouse button or key. [#459](https://github.com/Blur009/Blur-AutoClicker/pull/459)
 
 # v3.10.3 - 09.12.2026 (d.m.y)

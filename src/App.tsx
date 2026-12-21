@@ -107,11 +107,21 @@ type DropdownOverflowDetail = {
 
 const SETUP_SIZE = { width: 620, height: 520 };
 
-function getPanelSize(tab: Tab, hasUpdate: boolean, firstRunOpen: boolean) {
+const SIMPLE_HOLD_WIDTH = 520;
+
+function getPanelSize(
+  tab: Tab,
+  hasUpdate: boolean,
+  firstRunOpen: boolean,
+  simpleHold: boolean,
+) {
   if (firstRunOpen) return SETUP_SIZE;
   const extra = hasUpdate ? 30 : 0;
   if (tab === "simple") {
-    return { width: 750, height: 175 + extra };
+    return {
+      width: simpleHold ? SIMPLE_HOLD_WIDTH : 750,
+      height: 175 + extra,
+    };
   }
   if (tab === "settings") return { width: 700, height: 720 + extra };
   if (tab === "zones") return { width: 700, height: 700 + extra };
@@ -236,6 +246,23 @@ function resolvePerPage<T>(settings: Settings, globalVal: T, field: string): T {
 export default function App() {
   const [tab, setTab] = useState<Tab>("simple");
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const settingsHold = settings.dutyCycleMode === "Hold";
+  const [windowHold, setWindowHold] = useState(settingsHold);
+  const [contentHold, setContentHold] = useState(settingsHold);
+  const [seenHold, setSeenHold] = useState(settingsHold);
+  if (seenHold !== settingsHold) {
+    setSeenHold(settingsHold);
+    if (settingsHold) setContentHold(true);
+    else setWindowHold(false);
+  }
+  useEffect(() => {
+    if (settingsHold) {
+      const timer = window.setTimeout(() => setWindowHold(true), 220);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => setContentHold(false), 400);
+    return () => window.clearTimeout(timer);
+  }, [settingsHold]);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [status, setStatus] = useState<ClickerStatus>(DEFAULT_STATUS);
   const [elevation, setElevation] = useState({
@@ -1145,7 +1172,12 @@ export default function App() {
           logDiagnostic("App.setZoom", { error: String(err) }),
         );
 
-        const preferredSize = getPanelSize(tab, !!updateInfo, firstRunOpen);
+        const preferredSize = getPanelSize(
+          tab,
+          !!updateInfo,
+          firstRunOpen,
+          windowHold,
+        );
         const { width, height } = await getClampedPanelSize(
           preferredSize,
           logicalScale,
@@ -1307,6 +1339,7 @@ export default function App() {
   }, [
     tab,
     updateInfo,
+    windowHold,
     dropdownOverflowBottom,
     settingsLoaded,
     settings.statusBarEnabled,
@@ -1524,6 +1557,20 @@ export default function App() {
     },
     [updateSettings],
   );
+
+  const [limitsFlash, setLimitsFlash] = useState(false);
+  const limitsFlashTimerRef = useRef<number | null>(null);
+  const openAdvancedLimits = useCallback(() => {
+    handleTabChange("advanced");
+    setLimitsFlash(true);
+    if (limitsFlashTimerRef.current !== null) {
+      window.clearTimeout(limitsFlashTimerRef.current);
+    }
+    limitsFlashTimerRef.current = window.setTimeout(() => {
+      limitsFlashTimerRef.current = null;
+      setLimitsFlash(false);
+    }, 5000);
+  }, [handleTabChange]);
 
   const handleResetSettings = async () => {
     try {
@@ -2099,10 +2146,19 @@ export default function App() {
       ) : (
         <main className="panel-area" inert={elevationPromptOpen}>
           {tab === "simple" && (
-            <SimplePanel settings={settings} update={updateSettings} />
+            <SimplePanel
+              settings={settings}
+              update={updateSettings}
+              onOpenLimits={openAdvancedLimits}
+              holdLayout={contentHold}
+            />
           )}
           {tab === "advanced" && (
-            <AdvancedPanel settings={settings} update={updateSettings} />
+            <AdvancedPanel
+              settings={settings}
+              update={updateSettings}
+              limitsFlash={limitsFlash}
+            />
           )}
           {tab === "click-points" && (
             <ClickPointsPanel

@@ -331,3 +331,124 @@
 .simple-control-box .adv-dropdown-item {
   font-size: 0.9375rem;
 }
+
+.simple-limits-box {
+  justify-content: center;
+  align-items: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+}
+
+.simple-limits-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  transform: translate(0.5px, 0.5px);
+  color: var(--accent);
+}
+
+.simple-limits-anchor {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.simple-limits-anchor .simple-limits-box {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  appearance: none;
+}
+
+.simple-limits-popover {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--container-shadow);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.simple-control-box--disabled {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.simple-control-box--disabled .simple-control-label {
+  color: var(--text-dim);
+}
+
+.simple-rand-off {
+  display: grid;
+  align-items: center;
+}
+
+.simple-rand-name,
+.simple-rand-overlay {
+  grid-area: 1 / 1;
+}
+
+.simple-rand-name {
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.simple-rand-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease;
+}
+
+.simple-control-box--disabled:hover .simple-rand-name {
+  opacity: 0;
+}
+
+.simple-control-box--disabled:hover .simple-rand-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.simple-rand-overlay .adv-toggle-group {
+  box-sizing: border-box;
+  height: 24px;
+  min-height: 0;
+}
+
+.simple-rand-overlay .adv-toggle-btn {
+  height: 22px;
+}
+
+@keyframes simple-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.simple-reveal {
+  animation: simple-reveal 220ms ease both;
+}
