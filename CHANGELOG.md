@@ -1,5 +1,9 @@
 # UNRELEASED
 
+## Fixed
+
+- Fixed pause zones not letting go of a held mouse button or key. In Hold mode (or with a long duty cycle) the button stayed down inside the zone until the hold ended.
+
 # v3.10.3 - 09.12.2026 (d.m.y)
 
 ## New 
