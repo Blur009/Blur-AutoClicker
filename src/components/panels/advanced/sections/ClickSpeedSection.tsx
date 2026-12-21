@@ -36,7 +36,7 @@ import {
   getMinIntervalMs,
   type ClickInterval,
 } from "../../../../settingsSchema";
-import { AdvDropdown, CardDivider, Disableable } from "./shared";
+import { AdvDropdown, CardDivider } from "./shared";
 
 interface Props {
   settings: Settings;
@@ -135,7 +135,9 @@ export default function ClickSpeedSection({ settings, update }: Props) {
   );
 
   return (
-    <div className="adv-sectioncontainer adv-basic-card">
+    <div
+      className={`adv-sectioncontainer adv-basic-card adv-card--clickspeed${settings.dutyCycleMode === "Hold" ? " adv-card--clickspeed-hold" : ""}`}
+    >
       <div className="adv-card-header">
         <div style={HEADER_ROW_STYLE}>
           <span style={HEADER_ICON_STYLE}>
@@ -151,235 +153,238 @@ export default function ClickSpeedSection({ settings, update }: Props) {
           </span>
           <span className="adv-card-title">Click Speed</span>
         </div>
-        <div className="adv-seg-group">
-          {SIMPLE_RATE_INPUT_MODE_OPTIONS.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              className={`adv-seg-btn ${settings.rateInputMode === value ? "active" : ""}`}
-              onClick={() => handleRateModeSelect(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {settings.dutyCycleMode !== "Hold" && (
+          <div className="adv-seg-group">
+            {SIMPLE_RATE_INPUT_MODE_OPTIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                className={`adv-seg-btn ${settings.rateInputMode === value ? "active" : ""}`}
+                onClick={() => handleRateModeSelect(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <Disableable
-        enabled={settings.dutyCycleMode !== "Hold"}
-        disabledReason="Hold mode holds the button or key down, so click speed does not apply."
-      >
-        <CardDivider />
-        <div className="adv-card-desc">
-          {settings.rateInputMode === "rate"
-            ? "Sets how many clicks happen per second, minute, hour, or day."
-            : "Sets the delay between one click and the next."}
-        </div>
-        <div className="adv-cadence-block">
-          <div className="adv-row adv-cadence-main-row">
-            <div className="adv-cadence-value">
-              {settings.rateInputMode === "rate" ? (
-                <div className="adv-value-outline">
-                  <div className="adv-foc">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className="adv-number-sm"
-                      value={
-                        draftCps ?? formatDecimalLocale(settings.clickSpeed)
-                      }
-                      style={CPS_INPUT_STYLE}
-                      onChange={handleCpsChange}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter") return;
-                        setDraftCps(null);
-                        commitDecimalLocaleText(
-                          event.currentTarget.value,
-                          1,
-                          maxClickSpeed,
-                          handleClickSpeedUpdate,
-                        );
-                      }}
-                      onBlur={(event) => {
-                        setDraftCps(null);
-                        handleDecimalBlurLocale(
-                          event,
-                          1,
-                          maxClickSpeed,
-                          handleClickSpeedUpdate,
-                        );
-                      }}
-                      onWheel={handleCpsWheel}
-                    />
+      {settings.dutyCycleMode === "Hold" ? (
+        <div className="adv-card-empty">Disabled while in Hold mode</div>
+      ) : (
+        <>
+          <CardDivider />
+          <div className="adv-card-desc">
+            {settings.rateInputMode === "rate"
+              ? "Sets how many clicks happen per second, minute, hour, or day."
+              : "Sets the delay between one click and the next."}
+          </div>
+          <div className="adv-cadence-block">
+            <div className="adv-row adv-cadence-main-row">
+              <div className="adv-cadence-value">
+                {settings.rateInputMode === "rate" ? (
+                  <div className="adv-value-outline">
+                    <div className="adv-foc">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className="adv-number-sm"
+                        value={
+                          draftCps ?? formatDecimalLocale(settings.clickSpeed)
+                        }
+                        style={CPS_INPUT_STYLE}
+                        onChange={handleCpsChange}
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          setDraftCps(null);
+                          commitDecimalLocaleText(
+                            event.currentTarget.value,
+                            1,
+                            maxClickSpeed,
+                            handleClickSpeedUpdate,
+                          );
+                        }}
+                        onBlur={(event) => {
+                          setDraftCps(null);
+                          handleDecimalBlurLocale(
+                            event,
+                            1,
+                            maxClickSpeed,
+                            handleClickSpeedUpdate,
+                          );
+                        }}
+                        onWheel={handleCpsWheel}
+                      />
+                    </div>
+                    <div className="adv-vdivider" />
+                    <span className="adv-unf">Clicks Per</span>
+                    <div className="adv-vdivider" />
+                    <div className="adv-foc adv-foc-grow">
+                      <AdvDropdown
+                        value={settings.clickInterval}
+                        options={INTERVAL_OPTIONS}
+                        onChange={handleClickIntervalChange}
+                      />
+                    </div>
                   </div>
-                  <div className="adv-vdivider" />
-                  <span className="adv-unf">Clicks Per</span>
-                  <div className="adv-vdivider" />
-                  <div className="adv-foc adv-foc-grow">
-                    <AdvDropdown
-                      value={settings.clickInterval}
-                      options={INTERVAL_OPTIONS}
-                      onChange={handleClickIntervalChange}
-                    />
+                ) : (
+                  <div className="adv-value-outline adv-value-outline--duration">
+                    <div className="adv-foc">
+                      <input
+                        type="number"
+                        className="adv-number-sm"
+                        value={settings.durationHours}
+                        min={0}
+                        max={999}
+                        style={DURATION_WIDE_INPUT_STYLE}
+                        onChange={(event) =>
+                          handleNumberChange(event, (next) =>
+                            update({ durationHours: next }),
+                          )
+                        }
+                        onBlur={(event: FocusEvent<HTMLInputElement>) =>
+                          handleDurationBlur(
+                            event,
+                            "durationHours",
+                            0,
+                            999,
+                            settings as CadenceDurationFields,
+                            applyPatch,
+                          )
+                        }
+                        onWheel={(event: WheelEvent<HTMLInputElement>) =>
+                          handleDurationWheelStep(
+                            event,
+                            "durationHours",
+                            settings as CadenceDurationFields,
+                            0,
+                            999,
+                            applyPatch,
+                          )
+                        }
+                      />
+                      <span className="adv-unit">h</span>
+                    </div>
+                    <div className="adv-vdivider" />
+                    <div className="adv-foc">
+                      <input
+                        type="number"
+                        className="adv-number-sm"
+                        value={settings.durationMinutes}
+                        min={0}
+                        max={59}
+                        style={DURATION_NARROW_INPUT_STYLE}
+                        onChange={(event) =>
+                          handleNumberChange(event, (next) =>
+                            update({ durationMinutes: next }),
+                          )
+                        }
+                        onBlur={(event: FocusEvent<HTMLInputElement>) =>
+                          handleDurationBlur(
+                            event,
+                            "durationMinutes",
+                            0,
+                            59,
+                            settings as CadenceDurationFields,
+                            applyPatch,
+                          )
+                        }
+                        onWheel={(event: WheelEvent<HTMLInputElement>) =>
+                          handleDurationWheelStep(
+                            event,
+                            "durationMinutes",
+                            settings as CadenceDurationFields,
+                            0,
+                            59,
+                            applyPatch,
+                          )
+                        }
+                      />
+                      <span className="adv-unit">m</span>
+                    </div>
+                    <div className="adv-vdivider" />
+                    <div className="adv-foc">
+                      <input
+                        type="number"
+                        className="adv-number-sm"
+                        value={settings.durationSeconds}
+                        min={0}
+                        max={59}
+                        style={DURATION_NARROW_INPUT_STYLE}
+                        onChange={(event) =>
+                          handleNumberChange(event, (next) =>
+                            update({ durationSeconds: next }),
+                          )
+                        }
+                        onBlur={(event: FocusEvent<HTMLInputElement>) =>
+                          handleDurationBlur(
+                            event,
+                            "durationSeconds",
+                            0,
+                            59,
+                            settings as CadenceDurationFields,
+                            applyPatch,
+                          )
+                        }
+                        onWheel={(event: WheelEvent<HTMLInputElement>) =>
+                          handleDurationWheelStep(
+                            event,
+                            "durationSeconds",
+                            settings as CadenceDurationFields,
+                            0,
+                            59,
+                            applyPatch,
+                          )
+                        }
+                      />
+                      <span className="adv-unit">s</span>
+                    </div>
+                    <div className="adv-vdivider" />
+                    <div className="adv-foc">
+                      <input
+                        type="number"
+                        className="adv-number-sm"
+                        value={settings.durationMilliseconds}
+                        min={minIntervalMs}
+                        max={999}
+                        style={DURATION_WIDE_INPUT_STYLE}
+                        onChange={(event) =>
+                          handleNumberChange(event, (next) =>
+                            update({ durationMilliseconds: next }),
+                          )
+                        }
+                        onBlur={(event: FocusEvent<HTMLInputElement>) =>
+                          handleDurationBlur(
+                            event,
+                            "durationMilliseconds",
+                            minIntervalMs,
+                            999,
+                            settings as CadenceDurationFields,
+                            applyPatch,
+                          )
+                        }
+                        onWheel={(event: WheelEvent<HTMLInputElement>) =>
+                          handleDurationWheelStep(
+                            event,
+                            "durationMilliseconds",
+                            settings as CadenceDurationFields,
+                            minIntervalMs,
+                            999,
+                            applyPatch,
+                          )
+                        }
+                      />
+                      <span className="adv-unit">ms</span>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="adv-value-outline adv-value-outline--duration">
-                  <div className="adv-foc">
-                    <input
-                      type="number"
-                      className="adv-number-sm"
-                      value={settings.durationHours}
-                      min={0}
-                      max={999}
-                      style={DURATION_WIDE_INPUT_STYLE}
-                      onChange={(event) =>
-                        handleNumberChange(event, (next) =>
-                          update({ durationHours: next }),
-                        )
-                      }
-                      onBlur={(event: FocusEvent<HTMLInputElement>) =>
-                        handleDurationBlur(
-                          event,
-                          "durationHours",
-                          0,
-                          999,
-                          settings as CadenceDurationFields,
-                          applyPatch,
-                        )
-                      }
-                      onWheel={(event: WheelEvent<HTMLInputElement>) =>
-                        handleDurationWheelStep(
-                          event,
-                          "durationHours",
-                          settings as CadenceDurationFields,
-                          0,
-                          999,
-                          applyPatch,
-                        )
-                      }
-                    />
-                    <span className="adv-unit">h</span>
-                  </div>
-                  <div className="adv-vdivider" />
-                  <div className="adv-foc">
-                    <input
-                      type="number"
-                      className="adv-number-sm"
-                      value={settings.durationMinutes}
-                      min={0}
-                      max={59}
-                      style={DURATION_NARROW_INPUT_STYLE}
-                      onChange={(event) =>
-                        handleNumberChange(event, (next) =>
-                          update({ durationMinutes: next }),
-                        )
-                      }
-                      onBlur={(event: FocusEvent<HTMLInputElement>) =>
-                        handleDurationBlur(
-                          event,
-                          "durationMinutes",
-                          0,
-                          59,
-                          settings as CadenceDurationFields,
-                          applyPatch,
-                        )
-                      }
-                      onWheel={(event: WheelEvent<HTMLInputElement>) =>
-                        handleDurationWheelStep(
-                          event,
-                          "durationMinutes",
-                          settings as CadenceDurationFields,
-                          0,
-                          59,
-                          applyPatch,
-                        )
-                      }
-                    />
-                    <span className="adv-unit">m</span>
-                  </div>
-                  <div className="adv-vdivider" />
-                  <div className="adv-foc">
-                    <input
-                      type="number"
-                      className="adv-number-sm"
-                      value={settings.durationSeconds}
-                      min={0}
-                      max={59}
-                      style={DURATION_NARROW_INPUT_STYLE}
-                      onChange={(event) =>
-                        handleNumberChange(event, (next) =>
-                          update({ durationSeconds: next }),
-                        )
-                      }
-                      onBlur={(event: FocusEvent<HTMLInputElement>) =>
-                        handleDurationBlur(
-                          event,
-                          "durationSeconds",
-                          0,
-                          59,
-                          settings as CadenceDurationFields,
-                          applyPatch,
-                        )
-                      }
-                      onWheel={(event: WheelEvent<HTMLInputElement>) =>
-                        handleDurationWheelStep(
-                          event,
-                          "durationSeconds",
-                          settings as CadenceDurationFields,
-                          0,
-                          59,
-                          applyPatch,
-                        )
-                      }
-                    />
-                    <span className="adv-unit">s</span>
-                  </div>
-                  <div className="adv-vdivider" />
-                  <div className="adv-foc">
-                    <input
-                      type="number"
-                      className="adv-number-sm"
-                      value={settings.durationMilliseconds}
-                      min={minIntervalMs}
-                      max={999}
-                      style={DURATION_WIDE_INPUT_STYLE}
-                      onChange={(event) =>
-                        handleNumberChange(event, (next) =>
-                          update({ durationMilliseconds: next }),
-                        )
-                      }
-                      onBlur={(event: FocusEvent<HTMLInputElement>) =>
-                        handleDurationBlur(
-                          event,
-                          "durationMilliseconds",
-                          minIntervalMs,
-                          999,
-                          settings as CadenceDurationFields,
-                          applyPatch,
-                        )
-                      }
-                      onWheel={(event: WheelEvent<HTMLInputElement>) =>
-                        handleDurationWheelStep(
-                          event,
-                          "durationMilliseconds",
-                          settings as CadenceDurationFields,
-                          minIntervalMs,
-                          999,
-                          applyPatch,
-                        )
-                      }
-                    />
-                    <span className="adv-unit">ms</span>
-                  </div>
-                </div>
+                )}
+              </div>
+              {conversionText && (
+                <span className="adv-conversion-display">{conversionText}</span>
               )}
             </div>
-            {conversionText && (
-              <span className="adv-conversion-display">{conversionText}</span>
-            )}
           </div>
-        </div>
-      </Disableable>
+        </>
+      )}
     </div>
   );
 }

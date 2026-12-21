@@ -10,9 +10,14 @@ import { CardDivider, Disableable, NumInput, ToggleBtn } from "./shared";
 interface Props {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
+  flash?: boolean;
 }
 
-export default function LimitsSection({ settings, update }: Props) {
+export default function LimitsSection({
+  settings,
+  update,
+  flash = false,
+}: Props) {
   const [mode, setMode] = useState<"clicks" | "time">("clicks");
   const effectiveMode: "clicks" | "time" =
     settings.timeLimitEnabled !== settings.clickLimitEnabled
@@ -78,7 +83,9 @@ export default function LimitsSection({ settings, update }: Props) {
   };
 
   return (
-    <div className="adv-sectioncontainer adv-basic-card">
+    <div
+      className={`adv-sectioncontainer adv-basic-card${flash ? " adv-card--limits-flash" : ""}`}
+    >
       <div className="adv-card-header">
         <div
           style={{
