@@ -545,16 +545,16 @@ export default function App() {
 
     const current = committedSettingsRef.current;
     const nextMode = preset.settings.dutyCycleMode ?? current.dutyCycleMode;
-    const transition =
-      current.dutyCycleMode === "Hold" && nextMode !== "Hold"
-        ? holdModePatch(current, false)
-        : current.dutyCycleMode !== "Hold" && nextMode === "Hold"
-          ? holdModePatch(current, true)
-          : {};
+    const leavingHold = current.dutyCycleMode === "Hold" && nextMode !== "Hold";
+    const enteringHold =
+      current.dutyCycleMode !== "Hold" && nextMode === "Hold";
 
     updateSettings({
+      // Spread before the preset so its speed and duty cycle win over the
+      // values saved when Hold was turned on.
+      ...(leavingHold ? holdModePatch(current, false) : {}),
       ...preset.settings,
-      ...transition,
+      ...(enteringHold ? holdModePatch(current, true) : {}),
       activePresetId: presetId,
     });
     return true;

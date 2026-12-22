@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
+import { FACTORY_PRESETS } from "../settingsSchema";
 import type { Settings } from "../settingsSchema";
 import { createThemeProfile } from "../themeModel";
 import type { ThemeApplyMessage, ThemeStateMessage } from "../themeBridge";
@@ -288,6 +289,95 @@ describe("App reset settings", () => {
 
     await waitFor(() =>
       expect(screen.getByLabelText("Clicks Per")).toHaveValue("25"),
+    );
+  });
+});
+
+async function applyPreset(session: Session, presetName: string) {
+  await session.click(await screen.findByRole("button", { name: "Settings" }));
+  await session.click(
+    await screen.findByRole("button", { name: "Presets" }, { timeout: 5000 }),
+  );
+  const buttons = await screen.findAllByRole(
+    "button",
+    { name: "Apply" },
+    { timeout: 5000 },
+  );
+  const index = syncedSettings().presets.findIndex(
+    (preset) => preset.name === presetName,
+  );
+  await session.click(buttons[index]!);
+}
+
+describe("App presets and Hold mode", () => {
+  const rapidFire = FACTORY_PRESETS.find(
+    (preset) => preset.id === "factory-rapid",
+  )!;
+
+  it("uses the preset's speed and duty cycle when leaving Hold", async () => {
+    tauri.setStoredSettings({
+      dutyCycleMode: "Hold",
+      clickSpeed: 1,
+      clickInterval: "d",
+      dutyCycle: 100,
+      durationHours: 24,
+      durationMilliseconds: 0,
+      savedClickSpeed: 7,
+      savedClickInterval: "s",
+      savedDutyCycle: 33,
+      savedDurationMs: 143,
+      presets: FACTORY_PRESETS,
+    });
+    render(<App />);
+    await waitFor(() => expect(syncedSettings()?.dutyCycleMode).toBe("Hold"));
+
+    await applyPreset(userEvent.setup(), rapidFire.name);
+
+    await waitFor(() =>
+      expect(syncedSettings()).toMatchObject({
+        activePresetId: rapidFire.id,
+        dutyCycleMode: "Click",
+        clickSpeed: 100,
+        clickInterval: "s",
+        dutyCycle: 20,
+        durationHours: 0,
+        durationMilliseconds: 143,
+      }),
+    );
+  });
+
+  it("remembers the current speed when a preset turns Hold on", async () => {
+    const holdPreset = {
+      ...rapidFire,
+      id: "hold-preset",
+      name: "Hold Preset",
+      settings: {
+        ...rapidFire.settings,
+        dutyCycleMode: "Hold" as const,
+        clickSpeed: 1,
+        clickInterval: "d" as const,
+        dutyCycle: 100,
+      },
+    };
+    tauri.setStoredSettings({
+      clickSpeed: 7,
+      dutyCycle: 33,
+      presets: [holdPreset],
+    });
+    await renderLoadedApp();
+
+    await applyPreset(userEvent.setup(), holdPreset.name);
+
+    await waitFor(() =>
+      expect(syncedSettings()).toMatchObject({
+        activePresetId: holdPreset.id,
+        dutyCycleMode: "Hold",
+        clickSpeed: 1,
+        clickInterval: "d",
+        dutyCycle: 100,
+        savedClickSpeed: 7,
+        savedDutyCycle: 33,
+      }),
     );
   });
 });
