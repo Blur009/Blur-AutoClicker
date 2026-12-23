@@ -28,7 +28,7 @@ use super::keyboard::{
 };
 use super::mouse::{
     current_cursor_position, get_button_flags, get_cursor_pos, move_mouse, send_clicks,
-    smooth_move, VirtualScreenRect,
+    send_scroll, smooth_move, VirtualScreenRect,
 };
 use super::process;
 use super::rng::SmallRng;
@@ -444,6 +444,10 @@ fn current_cycle_target(config: &ClickerConfig, click_point_index: usize) -> Cli
     }
 }
 
+fn ordered(a: u32, b: u32) -> (u32, u32) {
+    (a.min(b), a.max(b))
+}
+
 pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
     let base_interval_secs = interval_secs_from_settings(settings)?;
 
@@ -467,6 +471,14 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
     if is_keyboard && key_code == 0 {
         return Err(AppError::NoKeySelected);
     }
+
+    let is_scroll = settings.input_type == "scroll";
+    let scroll_up = ordered(settings.scroll_up_min, settings.scroll_up_max);
+    let scroll_down = ordered(settings.scroll_down_min, settings.scroll_down_max);
+    if is_scroll && scroll_up.1 == 0 && scroll_down.1 == 0 {
+        return Err(AppError::NoScrollAmount);
+    }
+
     let keyboard_uppercase =
         is_keyboard && settings.keyboard_key_case == "upper" && is_alphabetic_vk(key_code);
 
@@ -492,14 +504,16 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
         } else {
             0
         },
-        duty: if settings.duty_cycle_enabled {
+        duty: if is_scroll {
+            0.0
+        } else if settings.duty_cycle_enabled {
             settings.duty_cycle
         } else {
             0.01
         },
         time_limit: time_limit_secs.unwrap_or(0.0),
         button,
-        double_click_enabled: settings.double_click_enabled,
+        double_click_enabled: settings.double_click_enabled && !is_scroll,
         double_click_gap_ms: max_double_click_gap_ms(),
         click_points_enabled: settings.click_points_enabled,
         stop_zones_enabled: settings.stop_zones_enabled,
@@ -549,10 +563,16 @@ pub fn build_config(settings: &ClickerSettings) -> AppResult<ClickerConfig> {
         edge_stop_left: settings.edge_stop_left,
         input_type: if is_keyboard {
             crate::engine::InputType::Keyboard
+        } else if is_scroll {
+            crate::engine::InputType::Scroll
         } else {
             crate::engine::InputType::Mouse
         },
         key_code,
+        scroll_up,
+        scroll_down,
+        scroll_max_speed: f64::from(settings.scroll_max_speed.max(1)),
+        scroll_pause_ms: ordered(settings.scroll_pause_min, settings.scroll_pause_max),
         keyboard_uppercase,
         process_list_enabled: settings.process_list_enabled,
         process_list_mode: match settings.process_list_mode.as_str() {
@@ -681,6 +701,7 @@ fn plan_cycle_batch(
 
 struct ClickerContext {
     is_keyboard: bool,
+    is_scroll: bool,
     keyboard_hold_mode: bool,
     key_code: u16,
     keyboard_uppercase: bool,
@@ -748,7 +769,10 @@ impl ClickerContext {
         } else {
             0.0
         };
-        let batch_size = if !config.double_click_enabled && cps > 500.0 {
+        let is_scroll = config.input_type == crate::engine::InputType::Scroll;
+        let batch_size = if is_scroll {
+            1
+        } else if !config.double_click_enabled && cps > 500.0 {
             3
         } else if !config.double_click_enabled && cps >= 50.0 {
             2
@@ -776,6 +800,7 @@ impl ClickerContext {
 
         Self {
             is_keyboard,
+            is_scroll,
             keyboard_hold_mode,
             key_code: config.key_code,
             keyboard_uppercase: config.keyboard_uppercase,
@@ -807,6 +832,72 @@ pub fn plans_for_cycle(
     )
 }
 
+fn random_in(rng: &mut SmallRng, (min, max): (u32, u32)) -> u32 {
+    min + (rng.next_u64() % (u64::from(max - min) + 1)) as u32
+}
+
+struct ScrollState {
+    up: bool,
+    remaining: u32,
+}
+
+impl ScrollState {
+    fn new() -> Self {
+        Self {
+            up: false,
+            remaining: 0,
+        }
+    }
+
+    fn next(&mut self, config: &ClickerConfig, rng: &mut SmallRng) -> bool {
+        if self.remaining == 0 {
+            let flipped = !self.up;
+            let range_for = |up: bool| {
+                if up {
+                    config.scroll_up
+                } else {
+                    config.scroll_down
+                }
+            };
+            self.up = if range_for(flipped).1 > 0 {
+                flipped
+            } else {
+                self.up
+            };
+            self.remaining = random_in(rng, range_for(self.up)).max(1);
+        }
+        self.remaining -= 1;
+        self.up
+    }
+
+    fn pause_after_notch(&self, config: &ClickerConfig, rng: &mut SmallRng) -> Duration {
+        if self.remaining > 0 {
+            return Duration::ZERO;
+        }
+        Duration::from_millis(u64::from(random_in(rng, config.scroll_pause_ms)))
+    }
+}
+
+fn next_cycle_secs(config: &ClickerConfig, rng: &mut SmallRng) -> f64 {
+    let cycle_secs = if config.variation > 0.0 {
+        rng.next_gaussian(
+            config.interval_secs,
+            config.interval_secs * config.variation / 100.0,
+        )
+    } else {
+        config.interval_secs
+    };
+    // `sanitize` bounds `click_speed` and `speed_randomization`, so a batch can no
+    // longer overflow a `Duration`. Staying fallible here keeps a panic out of the
+    // click loop whatever the config happens to hold.
+    let min_secs = if config.input_type == crate::engine::InputType::Scroll {
+        1.0 / config.scroll_max_speed
+    } else {
+        0.0
+    };
+    cycle_secs.max(min_secs).max(0.001)
+}
+
 struct LoopState {
     click_count: i64,
     stop_reason: String,
@@ -816,6 +907,7 @@ struct LoopState {
     target_x: i32,
     target_y: i32,
     next_batch_time: Instant,
+    scroll: ScrollState,
     moved_click_point_index: Option<usize>,
     last_progress_emit: Instant,
 }
@@ -837,6 +929,7 @@ impl LoopState {
             target_x,
             target_y,
             next_batch_time: Instant::now(),
+            scroll: ScrollState::new(),
             moved_click_point_index: None,
             last_progress_emit: Instant::now(),
         }
@@ -961,18 +1054,7 @@ fn run_batch(
     } else {
         limit_remaining
     };
-    let cycle_secs = if config.variation > 0.0 {
-        rng.next_gaussian(
-            config.interval_secs,
-            config.interval_secs * config.variation / 100.0,
-        )
-    } else {
-        config.interval_secs
-    };
-    // `sanitize` bounds `click_speed` and `speed_randomization`, so a batch can no
-    // longer overflow a `Duration`. Staying fallible here keeps a panic out of the
-    // click loop whatever the config happens to hold.
-    let cycle_secs = cycle_secs.max(0.001);
+    let cycle_secs = next_cycle_secs(config, rng);
     let (single_plan, double_plan) = plans_for_cycle(cycle_secs, ctx.duty, ctx.double_click_gap_ms);
     let batch = plan_cycle_batch(requested, remaining, config.double_click_enabled);
     if batch.cycles == 0 {
@@ -987,6 +1069,16 @@ fn run_batch(
     st.next_batch_time += batch_duration;
     if Instant::now().saturating_duration_since(st.next_batch_time) > batch_duration {
         st.next_batch_time = Instant::now();
+    }
+    let mut scroll_up = false;
+    if ctx.is_scroll {
+        // Catching up after a late wake-up must not beat the speed cap.
+        let earliest = Instant::now() + Duration::from_secs_f64(1.0 / config.scroll_max_speed);
+        st.next_batch_time = st.next_batch_time.max(earliest);
+        scroll_up = st.scroll.next(config, rng);
+        if limit_remaining > 1 {
+            st.next_batch_time += st.scroll.pause_after_notch(config, rng);
+        }
     }
 
     if control.is_active() {
@@ -1011,7 +1103,12 @@ fn run_batch(
 
     let mut send_result = SendResult::Sent;
 
-    if ctx.is_keyboard {
+    if ctx.is_scroll {
+        if should_abort() {
+            return true;
+        }
+        send_result = send_scroll(scroll_up);
+    } else if ctx.is_keyboard {
         if batch.double_cycles > 0 {
             send_result = send_key_presses(
                 config.key_code,
@@ -1450,6 +1547,10 @@ mod tests {
             edge_stop_left: 40,
             input_type: crate::engine::InputType::Mouse,
             key_code: 0,
+            scroll_up: (3, 8),
+            scroll_down: (3, 8),
+            scroll_max_speed: 50.0,
+            scroll_pause_ms: (0, 0),
             keyboard_uppercase: false,
             process_list_enabled: false,
             process_list_mode: crate::engine::ProcessListMode::Whitelist,
@@ -1471,6 +1572,125 @@ mod tests {
             config.cursor_nudge_chance_pct > 0.0 && config.cursor_nudge_chance_pct <= 100.0,
             "the nudge needs a chance above zero and at most 100 percent to fire"
         );
+    }
+
+    fn scroll_config() -> ClickerConfig {
+        ClickerConfig {
+            input_type: crate::engine::InputType::Scroll,
+            ..sample_config()
+        }
+    }
+
+    fn scroll_series(config: &ClickerConfig, notches: usize) -> Vec<(bool, u32)> {
+        let mut rng = SmallRng::new();
+        let mut state = ScrollState::new();
+        let mut series = Vec::new();
+        let mut length = 0;
+        for _ in 0..notches {
+            let up = state.next(config, &mut rng);
+            length += 1;
+            if state.remaining == 0 {
+                series.push((up, length));
+                length = 0;
+            }
+        }
+        series
+    }
+
+    #[test]
+    fn scroll_alternates_series_inside_their_ranges() {
+        let mut config = scroll_config();
+        config.scroll_up = (3, 8);
+        config.scroll_down = (1, 2);
+        let series = scroll_series(&config, 2_000);
+        assert!(series.len() > 100);
+        for (index, (up, length)) in series.iter().enumerate() {
+            assert_eq!(*up, index % 2 == 0);
+            let (min, max) = if *up { (3, 8) } else { (1, 2) };
+            assert!((min..=max).contains(length), "up={up} length={length}");
+        }
+        for expected in 3..=8 {
+            assert!(series.contains(&(true, expected)));
+        }
+    }
+
+    #[test]
+    fn scroll_skips_a_direction_with_a_zero_maximum() {
+        let mut config = scroll_config();
+        config.scroll_down = (0, 0);
+        assert!(scroll_series(&config, 200).iter().all(|(up, _)| *up));
+
+        config.scroll_down = (0, 2);
+        config.scroll_up = (0, 0);
+        assert!(scroll_series(&config, 200).iter().all(|(up, _)| !up));
+    }
+
+    #[test]
+    fn scroll_pauses_only_after_a_series() {
+        let mut config = scroll_config();
+        config.scroll_pause_ms = (200, 800);
+        let mut rng = SmallRng::new();
+        let mut state = ScrollState::new();
+        for _ in 0..500 {
+            state.next(&config, &mut rng);
+            let pause = state.pause_after_notch(&config, &mut rng).as_millis();
+            if state.remaining == 0 {
+                assert!((200..=800).contains(&pause));
+            } else {
+                assert_eq!(pause, 0);
+            }
+        }
+
+        config.scroll_pause_ms = (0, 0);
+        state.remaining = 0;
+        assert!(state.pause_after_notch(&config, &mut rng).is_zero());
+    }
+
+    #[test]
+    fn scroll_interval_never_beats_the_speed_cap() {
+        let mut config = scroll_config();
+        config.interval_secs = 0.01;
+        config.scroll_max_speed = 10.0;
+        let mut rng = SmallRng::new();
+        for variation in [0.0, 200.0] {
+            config.variation = variation;
+            for _ in 0..1_000 {
+                assert!(next_cycle_secs(&config, &mut rng) >= 0.1);
+            }
+        }
+    }
+
+    #[test]
+    fn scroll_config_orders_ranges_and_ignores_click_only_options() {
+        let mut settings = sample_settings();
+        settings.input_type = "scroll".to_string();
+        settings.scroll_up_min = 9;
+        settings.scroll_up_max = 2;
+        settings.scroll_pause_min = 500;
+        settings.scroll_pause_max = 100;
+        settings.double_click_enabled = true;
+        let config = build_config(&settings).expect("scroll settings should build");
+        assert_eq!(config.input_type, crate::engine::InputType::Scroll);
+        assert_eq!(config.scroll_up, (2, 9));
+        assert_eq!(config.scroll_pause_ms, (100, 500));
+        assert!(!config.double_click_enabled);
+        assert_eq!(config.duty, 0.0);
+    }
+
+    #[test]
+    fn scroll_config_rejects_both_directions_off() {
+        let mut settings = sample_settings();
+        settings.input_type = "scroll".to_string();
+        settings.scroll_up_min = 0;
+        settings.scroll_up_max = 0;
+        settings.scroll_down_min = 0;
+        settings.scroll_down_max = 0;
+        assert!(matches!(
+            build_config(&settings),
+            Err(AppError::NoScrollAmount)
+        ));
+        settings.input_type = "mouse".to_string();
+        assert!(build_config(&settings).is_ok());
     }
 
     #[test]

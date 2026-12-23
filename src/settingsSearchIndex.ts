@@ -363,7 +363,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     tab: "keybinds",
     card: null,
     label: "Input Type",
-    hint: "Cycle Mouse / Keyboard.",
+    hint: "Cycle Mouse / Keyboard / Scroll.",
   },
   {
     tab: "keybinds",

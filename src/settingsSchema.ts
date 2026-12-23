@@ -5,7 +5,7 @@ import type { ThemeProfile } from "./themeModel";
 
 export type ClickInterval = "s" | "m" | "h" | "d";
 export type MouseButton = "Left" | "Middle" | "Right";
-export type InputType = "mouse" | "keyboard";
+export type InputType = "mouse" | "keyboard" | "scroll";
 export type KeyboardKeyCase = "lower" | "upper";
 export type ClickMode = "Toggle" | "Hold";
 export type DutyCycleMode = "Click" | "Hold";
@@ -68,6 +68,11 @@ export const CLICK_INTERVAL_OPTIONS = [
   { value: "d", label: "Day" },
 ] as const satisfies ReadonlyArray<{ value: ClickInterval; label: string }>;
 
+export const INPUT_TYPES = [
+  "mouse",
+  "keyboard",
+  "scroll",
+] as const satisfies ReadonlyArray<InputType>;
 export const MODE_OPTIONS = [
   "Toggle",
   "Hold",
@@ -221,6 +226,41 @@ const PRESET_FIELDS = {
   doubleClickEnabled: {
     default: false,
     ui: { section: "limits", control: "toggle" },
+  },
+  scrollUpMin: {
+    default: 3,
+    limit: { min: 0, max: 999 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollUpMax: {
+    default: 8,
+    limit: { min: 0, max: 999 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollDownMin: {
+    default: 3,
+    limit: { min: 0, max: 999 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollDownMax: {
+    default: 8,
+    limit: { min: 0, max: 999 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollMaxSpeed: {
+    default: 50,
+    limit: { min: 1, max: 1000 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollPauseMin: {
+    default: 200,
+    limit: { min: 0, max: 60000 },
+    ui: { section: "core", control: "number" },
+  },
+  scrollPauseMax: {
+    default: 800,
+    limit: { min: 0, max: 60000 },
+    ui: { section: "core", control: "number" },
   },
   clickLimitEnabled: {
     default: false,
@@ -1005,6 +1045,13 @@ export const FACTORY_PRESETS: PresetDefinition[] = [
       speedRandomizationEnabled: true,
       speedRandomization: 35,
       doubleClickEnabled: false,
+      scrollUpMin: 3,
+      scrollUpMax: 8,
+      scrollDownMin: 3,
+      scrollDownMax: 8,
+      scrollMaxSpeed: 50,
+      scrollPauseMin: 200,
+      scrollPauseMax: 800,
       clickLimitEnabled: false,
       clickLimit: 1000,
       timeLimitEnabled: false,
@@ -1049,6 +1096,13 @@ export const FACTORY_PRESETS: PresetDefinition[] = [
       speedRandomizationEnabled: true,
       speedRandomization: 15,
       doubleClickEnabled: false,
+      scrollUpMin: 3,
+      scrollUpMax: 8,
+      scrollDownMin: 3,
+      scrollDownMax: 8,
+      scrollMaxSpeed: 50,
+      scrollPauseMin: 200,
+      scrollPauseMax: 800,
       clickLimitEnabled: true,
       clickLimit: 5000,
       timeLimitEnabled: false,
@@ -1093,6 +1147,13 @@ export const FACTORY_PRESETS: PresetDefinition[] = [
       speedRandomizationEnabled: true,
       speedRandomization: 10,
       doubleClickEnabled: false,
+      scrollUpMin: 3,
+      scrollUpMax: 8,
+      scrollDownMin: 3,
+      scrollDownMax: 8,
+      scrollMaxSpeed: 50,
+      scrollPauseMin: 200,
+      scrollPauseMax: 800,
       clickLimitEnabled: false,
       clickLimit: 1000,
       timeLimitEnabled: false,
@@ -1503,9 +1564,11 @@ export function getPresetSummary(snapshot: PresetSnapshot): string {
 
   const speedStr = `${snapshot.clickSpeed}/${snapshot.clickInterval}`;
   const inputStr =
-    snapshot.inputType === "keyboard" && snapshot.keyboardKey
-      ? `${snapshot.keyboardKey}`
-      : snapshot.mouseButton;
+    snapshot.inputType === "scroll"
+      ? "Scroll"
+      : snapshot.inputType === "keyboard" && snapshot.keyboardKey
+        ? `${snapshot.keyboardKey}`
+        : snapshot.mouseButton;
   parts.push(`${speedStr}  ${inputStr}`);
 
   if (snapshot.clickLimitEnabled)
@@ -1530,10 +1593,11 @@ export function sanitizePresetSnapshot(
     defaults.clickInterval,
     CLICK_INTERVAL_OPTIONS.map((option) => option.value),
   );
-  snapshot.inputType = sanitizeEnum(saved.inputType, defaults.inputType, [
-    "mouse",
-    "keyboard",
-  ]);
+  snapshot.inputType = sanitizeEnum(
+    saved.inputType,
+    defaults.inputType,
+    INPUT_TYPES,
+  );
   snapshot.keyboardKeyCase = sanitizeEnum(
     saved.keyboardKeyCase,
     defaults.keyboardKeyCase,
@@ -1640,10 +1704,11 @@ export function sanitizeSettings(
     defaults.clickInterval,
     CLICK_INTERVAL_OPTIONS.map((option) => option.value),
   );
-  presetSettings.inputType = sanitizeEnum(saved.inputType, defaults.inputType, [
-    "mouse",
-    "keyboard",
-  ]);
+  presetSettings.inputType = sanitizeEnum(
+    saved.inputType,
+    defaults.inputType,
+    INPUT_TYPES,
+  );
   presetSettings.keyboardKeyCase = sanitizeEnum(
     saved.keyboardKeyCase,
     defaults.keyboardKeyCase,

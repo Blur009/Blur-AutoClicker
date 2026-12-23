@@ -2,6 +2,7 @@
 
 ## New
 
+- Added Scroll input type: scrolls up and down by random amounts, with random pauses and a maximum speed.
 - Simple mode: Hold is now an option in the rate/interval dropdown.
 - Simple mode: a shield box appears between the clicks-per box and the hotkey while limits are on. Click it to jump to the Limits card in Advanced.
 - Simple mode: Speed Randomization greys out while disabled.

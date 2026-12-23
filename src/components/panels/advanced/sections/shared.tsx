@@ -118,6 +118,7 @@ export function NumInput({
   style,
   hoverWheel = true,
   allowDecimal = false,
+  ariaLabel,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -126,6 +127,7 @@ export function NumInput({
   style?: CSSProperties;
   hoverWheel?: boolean;
   allowDecimal?: boolean;
+  ariaLabel?: string;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const wheelRef = useRef(false);
@@ -226,6 +228,7 @@ export function NumInput({
     <input
       ref={ref}
       type="text"
+      aria-label={ariaLabel}
       inputMode={allowDecimal ? "decimal" : "numeric"}
       className="adv-number-sm"
       value={displayValue}
@@ -242,6 +245,59 @@ export function NumInput({
         ...style,
       }}
     />
+  );
+}
+
+// RangeField
+
+export function RangeField({
+  label,
+  low,
+  high,
+  limit,
+  unit,
+  inputWidth,
+  onLowChange,
+  onHighChange,
+}: {
+  label: string;
+  low: number;
+  high: number;
+  limit: { min?: number; max?: number };
+  unit?: string;
+  inputWidth: string;
+  onLowChange: (v: number) => void;
+  onHighChange: (v: number) => void;
+}) {
+  const style = { width: inputWidth };
+  return (
+    <div className="adv-row" style={{ gap: 6 }}>
+      <span className="adv-label">{label}</span>
+      <div className="adv-numbox-sm">
+        <NumInput
+          value={low}
+          onChange={onLowChange}
+          min={limit.min}
+          max={limit.max}
+          style={style}
+          ariaLabel={`${label} minimum`}
+        />
+      </div>
+      <span className="adv-unit" style={{ margin: 0 }}>
+        –
+      </span>
+      <div className="adv-numbox-sm">
+        <NumInput
+          value={high}
+          onChange={onHighChange}
+          min={limit.min}
+          max={limit.max}
+          style={style}
+          ariaLabel={`${label} maximum`}
+        />
+        {unit && <span className="adv-unit">{unit}</span>}
+      </div>
+    </div>
   );
 }
 

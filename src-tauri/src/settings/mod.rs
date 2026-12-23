@@ -23,6 +23,26 @@ fn default_keyboard_key_case() -> String {
     "lower".to_string()
 }
 
+fn default_scroll_min() -> u32 {
+    3
+}
+
+fn default_scroll_max() -> u32 {
+    8
+}
+
+fn default_scroll_max_speed() -> u32 {
+    50
+}
+
+fn default_scroll_pause_min() -> u32 {
+    200
+}
+
+fn default_scroll_pause_max() -> u32 {
+    800
+}
+
 fn default_true() -> bool {
     true
 }
@@ -109,6 +129,21 @@ pub struct ClickerSettings {
     pub speed_randomization: f64,
 
     pub double_click_enabled: bool,
+
+    #[serde(default = "default_scroll_min")]
+    pub scroll_up_min: u32,
+    #[serde(default = "default_scroll_max")]
+    pub scroll_up_max: u32,
+    #[serde(default = "default_scroll_min")]
+    pub scroll_down_min: u32,
+    #[serde(default = "default_scroll_max")]
+    pub scroll_down_max: u32,
+    #[serde(default = "default_scroll_max_speed")]
+    pub scroll_max_speed: u32,
+    #[serde(default = "default_scroll_pause_min")]
+    pub scroll_pause_min: u32,
+    #[serde(default = "default_scroll_pause_max")]
+    pub scroll_pause_max: u32,
 
     pub click_limit_enabled: bool,
     pub click_limit: i32,
@@ -225,6 +260,14 @@ impl Default for ClickerSettings {
 
             double_click_enabled: false,
 
+            scroll_up_min: default_scroll_min(),
+            scroll_up_max: default_scroll_max(),
+            scroll_down_min: default_scroll_min(),
+            scroll_down_max: default_scroll_max(),
+            scroll_max_speed: default_scroll_max_speed(),
+            scroll_pause_min: default_scroll_pause_min(),
+            scroll_pause_max: default_scroll_pause_max(),
+
             click_limit_enabled: false,
             click_limit: 1000,
 
@@ -297,6 +340,9 @@ mod limits {
     pub const SAVED_CLICK_SPEED: (f64, f64) = (1.0, f64::MAX);
     pub const DUTY_CYCLE: (f64, f64) = (0.0, 100.0);
     pub const SPEED_RANDOMIZATION: (f64, f64) = (0.0, 200.0);
+    pub const SCROLL_NOTCHES: (u32, u32) = (0, 999);
+    pub const SCROLL_MAX_SPEED: (u32, u32) = (1, 1_000);
+    pub const SCROLL_PAUSE_MS: (u32, u32) = (0, 60_000);
     pub const TIME_LIMIT: (f64, f64) = (1.0, f64::MAX);
     pub const CLICK_LIMIT: (i32, i32) = (1, 100_000_000);
     pub const STOP_BOUNDARY: (i32, i32) = (0, 10_000);
@@ -381,6 +427,45 @@ impl ClickerSettings {
             &mut self.speed_randomization,
             limits::SPEED_RANDOMIZATION,
         );
+        for (field, value, bounds) in [
+            (
+                "scrollUpMin",
+                &mut self.scroll_up_min,
+                limits::SCROLL_NOTCHES,
+            ),
+            (
+                "scrollUpMax",
+                &mut self.scroll_up_max,
+                limits::SCROLL_NOTCHES,
+            ),
+            (
+                "scrollDownMin",
+                &mut self.scroll_down_min,
+                limits::SCROLL_NOTCHES,
+            ),
+            (
+                "scrollDownMax",
+                &mut self.scroll_down_max,
+                limits::SCROLL_NOTCHES,
+            ),
+            (
+                "scrollMaxSpeed",
+                &mut self.scroll_max_speed,
+                limits::SCROLL_MAX_SPEED,
+            ),
+            (
+                "scrollPauseMin",
+                &mut self.scroll_pause_min,
+                limits::SCROLL_PAUSE_MS,
+            ),
+            (
+                "scrollPauseMax",
+                &mut self.scroll_pause_max,
+                limits::SCROLL_PAUSE_MS,
+            ),
+        ] {
+            clamp_u32(field, value, bounds);
+        }
         clamp_f64("timeLimit", &mut self.time_limit, limits::TIME_LIMIT);
 
         clamp_i32("clickLimit", &mut self.click_limit, limits::CLICK_LIMIT);
@@ -550,6 +635,34 @@ mod tests {
             0.0
         );
         assert_eq!(sanitized(|s| s.duty_cycle = 101.0).duty_cycle, 100.0);
+    }
+
+    #[test]
+    fn settings_saved_before_scroll_mode_still_load() {
+        let mut json = serde_json::to_value(ClickerSettings::default()).unwrap();
+        json.as_object_mut()
+            .unwrap()
+            .retain(|key, _| !key.starts_with("scroll"));
+        let settings: ClickerSettings = serde_json::from_value(json).unwrap();
+        assert_eq!((settings.scroll_up_min, settings.scroll_up_max), (3, 8));
+        assert_eq!((settings.scroll_down_min, settings.scroll_down_max), (3, 8));
+        assert_eq!(settings.scroll_max_speed, 50);
+        assert_eq!(
+            (settings.scroll_pause_min, settings.scroll_pause_max),
+            (200, 800)
+        );
+    }
+
+    #[test]
+    fn sanitize_bounds_scroll_settings() {
+        let settings = sanitized(|s| {
+            s.scroll_up_max = 5_000;
+            s.scroll_max_speed = 0;
+            s.scroll_pause_max = u32::MAX;
+        });
+        assert_eq!(settings.scroll_up_max, 999);
+        assert_eq!(settings.scroll_max_speed, 1);
+        assert_eq!(settings.scroll_pause_max, 60_000);
     }
 
     #[test]

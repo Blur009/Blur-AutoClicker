@@ -10,6 +10,7 @@ import type { MouseButton, Settings } from "../../store";
 import CadenceInput from "../CadenceInput";
 import HotkeyCaptureInput from "../HotkeyCaptureInput";
 import { MODE_OPTIONS, SETTINGS_LIMITS } from "../../settingsSchema";
+import { inputTypePatch } from "../../cadence";
 import { isAlphabeticKeyboardKey } from "../../keyboardKeyCase";
 import { conflictsWithAutoPressKey } from "../../hotkeys";
 import KeyCaptureInput from "../KeyCaptureInput";
@@ -94,7 +95,7 @@ function ControlBox({
   );
 }
 
-function NumberField({
+function NumberInput({
   label,
   value,
   min,
@@ -110,40 +111,81 @@ function NumberField({
   width: string;
 }) {
   return (
+    <input
+      type="number"
+      title={label}
+      aria-label={label}
+      className="simple-inline-input simple-number-input"
+      style={{
+        width,
+        minWidth: "1ch",
+      }}
+      value={value}
+      min={min}
+      max={max}
+      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+        const normalized = normalizeRaw(event.target.value);
+        if (normalized !== event.target.value) {
+          event.target.value = normalized;
+        }
+        onChange(parseRawNumber(normalized));
+      }}
+      onBlur={(event) => {
+        const normalized = normalizeRaw(event.target.value);
+        if (normalized !== event.target.value) {
+          event.target.value = normalized;
+        }
+        onChange(clamp(parseRawNumber(normalized), min, max));
+      }}
+      onWheel={(event) =>
+        handleWheelStep(event, value, min, max, (next) => onChange(next))
+      }
+    />
+  );
+}
+
+function NumberField({
+  unit = "%",
+  caption,
+  ...input
+}: Parameters<typeof NumberInput>[0] & { unit?: string; caption?: string }) {
+  return (
+    <>
+      <span className="simple-control-label">{caption ?? input.label}</span>
+      <div className="vertical-devider vertical-devider--stretch" />
+      <NumberInput {...input} />
+      <div className="postfix">{unit}</div>
+    </>
+  );
+}
+
+function ScrollRange({
+  label,
+  lowKey,
+  highKey,
+  settings,
+  update,
+}: SimplePanelProps & {
+  label: string;
+  lowKey: "scrollUpMin" | "scrollDownMin";
+  highKey: "scrollUpMax" | "scrollDownMax";
+}) {
+  const input = (key: typeof lowKey | typeof highKey, bound: string) => (
+    <NumberInput
+      label={`${label} ${bound}`}
+      value={settings[key]}
+      min={SETTINGS_LIMITS[key].min!}
+      max={SETTINGS_LIMITS[key].max!}
+      onChange={(next) => update({ [key]: Math.trunc(next) })}
+      width={dynamicChWidth(settings[key])}
+    />
+  );
+  return (
     <>
       <span className="simple-control-label">{label}</span>
-      <div className="vertical-devider vertical-devider--stretch" />
-      <input
-        type="number"
-        title={label}
-        aria-label={label}
-        className="simple-inline-input simple-number-input"
-        style={{
-          width,
-          minWidth: "1ch",
-        }}
-        value={value}
-        min={min}
-        max={max}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-          const normalized = normalizeRaw(event.target.value);
-          if (normalized !== event.target.value) {
-            event.target.value = normalized;
-          }
-          onChange(parseRawNumber(normalized));
-        }}
-        onBlur={(event) => {
-          const normalized = normalizeRaw(event.target.value);
-          if (normalized !== event.target.value) {
-            event.target.value = normalized;
-          }
-          onChange(clamp(parseRawNumber(normalized), min, max));
-        }}
-        onWheel={(event) =>
-          handleWheelStep(event, value, min, max, (next) => onChange(next))
-        }
-      />
-      <div className="postfix">%</div>
+      {input(lowKey, "minimum")}
+      <span className="postfix">–</span>
+      {input(highKey, "maximum")}
     </>
   );
 }
@@ -179,6 +221,8 @@ function SimplePanel({
     ? `Stops after ${settings.clickLimit.toLocaleString()} ${settings.clickLimit === 1 ? "click" : "clicks"}`
     : `Stops after ${settings.timeLimit} ${TIME_UNIT_WORDS[settings.timeLimitUnit]}`;
   const hotkeyConflicts = hasConflict ? ["Auto-press key"] : [];
+  const randomizationLabel =
+    settings.inputType === "scroll" ? "Randomization" : "Speed Randomization";
   const autoPressKeyConflicts = hasConflict ? ["Hotkey"] : [];
 
   return (
@@ -278,7 +322,7 @@ function SimplePanel({
             <button
               type="button"
               className={`simple-input-type-btn ${settings.inputType === "mouse" ? "active" : ""}`}
-              onClick={() => update({ inputType: "mouse" })}
+              onClick={() => update(inputTypePatch(settings, "mouse"))}
               title="Mouse"
               aria-label="Mouse"
             >
@@ -306,7 +350,7 @@ function SimplePanel({
             <button
               type="button"
               className={`simple-input-type-btn ${settings.inputType === "keyboard" ? "active" : ""}`}
-              onClick={() => update({ inputType: "keyboard" })}
+              onClick={() => update(inputTypePatch(settings, "keyboard"))}
               title="Keyboard"
               aria-label="Keyboard"
             >
@@ -331,9 +375,47 @@ function SimplePanel({
                 <line x1="7" y1="16" x2="17" y2="16" />
               </svg>
             </button>
+            <button
+              type="button"
+              className={`simple-input-type-btn ${settings.inputType === "scroll" ? "active" : ""}`}
+              onClick={() => update(inputTypePatch(settings, "scroll"))}
+              title="Scroll"
+              aria-label="Scroll"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" />
+              </svg>
+            </button>
           </div>
           <div className="vertical-devider vertical-devider--stretch" />
-          {settings.inputType === "mouse" ? (
+          {settings.inputType === "scroll" ? (
+            <div className="simple-scroll-ranges">
+              <ScrollRange
+                label="Up"
+                lowKey="scrollUpMin"
+                highKey="scrollUpMax"
+                settings={settings}
+                update={update}
+              />
+              <div className="vertical-devider vertical-devider--stretch" />
+              <ScrollRange
+                label="Down"
+                lowKey="scrollDownMin"
+                highKey="scrollDownMax"
+                settings={settings}
+                update={update}
+              />
+            </div>
+          ) : settings.inputType === "mouse" ? (
             <div className="simple-mouse-btn-group">
               {MOUSE_BUTTONS.map((btn) => (
                 <button
@@ -388,14 +470,29 @@ function SimplePanel({
 
         {!holdLayout && (
           <ControlBox className="simple-row-item simple-reveal">
-            <NumberField
-              label="Duty Cycle"
-              value={settings.dutyCycle}
-              min={SETTINGS_LIMITS.dutyCycle.min!}
-              max={SETTINGS_LIMITS.dutyCycle.max!}
-              onChange={(next) => update({ dutyCycle: next })}
-              width={dynamicChWidth(settings.dutyCycle)}
-            />
+            {settings.inputType === "scroll" ? (
+              <NumberField
+                label="Max Speed"
+                caption="Max"
+                unit="/s"
+                value={settings.scrollMaxSpeed}
+                min={SETTINGS_LIMITS.scrollMaxSpeed.min!}
+                max={SETTINGS_LIMITS.scrollMaxSpeed.max!}
+                onChange={(next) =>
+                  update({ scrollMaxSpeed: Math.trunc(next) })
+                }
+                width={dynamicChWidth(settings.scrollMaxSpeed, 1, 4)}
+              />
+            ) : (
+              <NumberField
+                label="Duty Cycle"
+                value={settings.dutyCycle}
+                min={SETTINGS_LIMITS.dutyCycle.min!}
+                max={SETTINGS_LIMITS.dutyCycle.max!}
+                onChange={(next) => update({ dutyCycle: next })}
+                width={dynamicChWidth(settings.dutyCycle)}
+              />
+            )}
           </ControlBox>
         )}
 
@@ -406,6 +503,7 @@ function SimplePanel({
             {settings.speedRandomizationEnabled ? (
               <NumberField
                 label="Speed Randomization"
+                caption={randomizationLabel}
                 value={settings.speedRandomization}
                 min={SETTINGS_LIMITS.speedRandomization.min!}
                 max={SETTINGS_LIMITS.speedRandomization.max!}
@@ -415,7 +513,7 @@ function SimplePanel({
             ) : (
               <div className="simple-rand-off">
                 <span className="simple-control-label simple-rand-name">
-                  Speed Randomization
+                  {randomizationLabel}
                 </span>
                 <span
                   className="simple-rand-overlay"
