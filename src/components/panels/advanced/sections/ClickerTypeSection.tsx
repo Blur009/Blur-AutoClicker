@@ -1,11 +1,17 @@
 import { useCallback, useMemo, type CSSProperties } from "react";
 import type { MouseButton, Settings } from "../../../../store";
-import { MOUSE_BUTTON_OPTIONS } from "../../../../settingsSchema";
+import {
+  MOUSE_BUTTON_OPTIONS,
+  SETTINGS_LIMITS,
+} from "../../../../settingsSchema";
 import { isAlphabeticKeyboardKey } from "../../../../keyboardKeyCase";
 import { conflictsWithAutoPressKey } from "../../../../hotkeys";
-import { getEffectiveClicksPerSecond } from "../../../../cadence";
+import {
+  getEffectiveClicksPerSecond,
+  inputTypePatch,
+} from "../../../../cadence";
 import KeyCaptureInput from "../../../KeyCaptureInput";
-import { CardDivider, ToggleBtn } from "./shared";
+import { CardDivider, RangeField, ToggleBtn } from "./shared";
 
 function formatClicksPerSecond(value: number): string {
   if (value >= 10) {
@@ -25,6 +31,7 @@ interface Props {
 const INPUT_TYPE_OPTIONS = [
   { value: "mouse", label: "Mouse" },
   { value: "keyboard", label: "Keyboard" },
+  { value: "scroll", label: "Scroll" },
 ] as const;
 
 const HOTKEY_CONFLICTS = ["Hotkey"];
@@ -66,8 +73,8 @@ export default function ClickerTypeSection({ settings, update }: Props) {
   }, [canToggleKeyboardKeyCase, keyboardKeyCaseIsUpper, update]);
 
   const handleInputTypeSelect = useCallback(
-    (value: Settings["inputType"]) => update({ inputType: value }),
-    [update],
+    (value: Settings["inputType"]) => update(inputTypePatch(settings, value)),
+    [settings, update],
   );
 
   const handleDoubleClickChange = useCallback(
@@ -169,10 +176,33 @@ export default function ClickerTypeSection({ settings, update }: Props) {
       </div>
       <CardDivider />
       <div className="adv-card-desc">
-        Choose the mouse button or keyboard key the autoclicker presses.
+        {settings.inputType === "scroll"
+          ? "Scrolls a random number of notches. 0 turns a direction off."
+          : "Choose the mouse button or keyboard key the autoclicker presses."}
       </div>
       <div className="adv-row adv-target-row" style={TARGET_ROW_STYLE}>
-        {settings.inputType === "mouse" ? (
+        {settings.inputType === "scroll" ? (
+          <>
+            <RangeField
+              label="Up"
+              low={settings.scrollUpMin}
+              high={settings.scrollUpMax}
+              limit={SETTINGS_LIMITS.scrollUpMax}
+              inputWidth="28px"
+              onLowChange={(v) => update({ scrollUpMin: v })}
+              onHighChange={(v) => update({ scrollUpMax: v })}
+            />
+            <RangeField
+              label="Down"
+              low={settings.scrollDownMin}
+              high={settings.scrollDownMax}
+              limit={SETTINGS_LIMITS.scrollDownMax}
+              inputWidth="28px"
+              onLowChange={(v) => update({ scrollDownMin: v })}
+              onHighChange={(v) => update({ scrollDownMax: v })}
+            />
+          </>
+        ) : settings.inputType === "mouse" ? (
           <>
             <div style={TARGET_LABEL_GROUP_STYLE}>
               <span className="adv-label">Double Click</span>

@@ -175,6 +175,12 @@
   color: var(--text-primary);
 }
 
+.simple-scroll-ranges {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .simple-mouse-btn-group {
   display: flex;
   gap: 2px;

@@ -133,6 +133,12 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
   const cadenceChoice =
     settings.dutyCycleMode === "Hold" ? "hold" : settings.rateInputMode;
 
+  // A held wheel does not exist, so scroll mode only offers rate and interval.
+  const cadenceOptions =
+    settings.inputType === "scroll"
+      ? SIMPLE_RATE_INPUT_MODE_OPTIONS
+      : SIMPLE_CADENCE_OPTIONS;
+
   const handleRateModeChange = useCallback(
     (value: string) => {
       if (value === "hold") {
@@ -360,7 +366,7 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
         <div className="simple-cadence-row simple-reveal">
           <AdvDropdown
             value={cadenceChoice}
-            options={SIMPLE_CADENCE_OPTIONS}
+            options={cadenceOptions}
             allowWindowOverflow
             onChange={handleRateModeChange}
           />
@@ -399,7 +405,7 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
           <div className="vertical-devider vertical-devider--stretch" />
           <AdvDropdown
             value={cadenceChoice}
-            options={SIMPLE_CADENCE_OPTIONS}
+            options={cadenceOptions}
             allowWindowOverflow
             onChange={handleRateModeChange}
           />
@@ -457,7 +463,7 @@ export default function SimpleCadenceInput({ settings, update }: Props) {
           <div className="vertical-devider vertical-devider--stretch" />
           <AdvDropdown
             value={cadenceChoice}
-            options={SIMPLE_CADENCE_OPTIONS}
+            options={cadenceOptions}
             allowWindowOverflow
             onChange={handleRateModeChange}
           />

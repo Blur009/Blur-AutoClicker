@@ -31,7 +31,7 @@ const TOGGLE_GROUPS: {
       {
         key: "keybindInputType",
         label: "Input Type",
-        sublabel: "Cycle Mouse / Keyboard.",
+        sublabel: "Cycle Mouse / Keyboard / Scroll.",
       },
       {
         key: "keybindDoubleClick",

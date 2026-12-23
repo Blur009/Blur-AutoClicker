@@ -23,6 +23,7 @@ pub enum ProcessListMode {
 pub enum InputType {
     Mouse,
     Keyboard,
+    Scroll,
 }
 
 impl InputType {
@@ -89,6 +90,10 @@ pub struct ClickerConfig {
     pub edge_stop_left: i32,
     pub input_type: InputType,
     pub key_code: u16,
+    pub scroll_up: (u32, u32),
+    pub scroll_down: (u32, u32),
+    pub scroll_max_speed: f64,
+    pub scroll_pause_ms: (u32, u32),
     pub keyboard_uppercase: bool,
     pub process_list_enabled: bool,
     pub process_list_mode: ProcessListMode,

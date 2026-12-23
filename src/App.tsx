@@ -67,7 +67,8 @@ import {
 } from "./store";
 import { restartAsAdministrator, restartWithoutAdministrator } from "./restart";
 import { clickSoundIntervalMs } from "./clickSound";
-import { holdModePatch } from "./cadence";
+import { holdModePatch, inputTypePatch } from "./cadence";
+import { INPUT_TYPES } from "./settingsSchema";
 import { playClickerSound, stopClickerSounds } from "./soundPlayback";
 import FirstRunSetup from "./components/FirstRunSetup";
 import { webviewZoom } from "./uiScale";
@@ -1789,9 +1790,14 @@ export default function App() {
           });
           break;
         case "inputType":
-          updateSettings({
-            inputType: s.inputType === "mouse" ? "keyboard" : "mouse",
-          });
+          updateSettings(
+            inputTypePatch(
+              s,
+              INPUT_TYPES[
+                (INPUT_TYPES.indexOf(s.inputType) + 1) % INPUT_TYPES.length
+              ],
+            ),
+          );
           break;
         case "doubleClick":
           updateSettings({
@@ -1799,6 +1805,7 @@ export default function App() {
           });
           break;
         case "dutyCycleMode":
+          if (s.inputType === "scroll") break;
           updateSettings(holdModePatch(s, s.dutyCycleMode !== "Hold"));
           break;
         case "speedRandomization":

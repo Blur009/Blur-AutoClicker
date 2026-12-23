@@ -240,3 +240,14 @@ export function holdModePatch(
     ...decomposeMs(settings.savedDurationMs),
   };
 }
+
+export function inputTypePatch(
+  settings: HoldTransitionFields & Pick<Settings, "dutyCycleMode">,
+  inputType: Settings["inputType"],
+): Partial<Settings> {
+  const leaveHold = inputType === "scroll" && settings.dutyCycleMode === "Hold";
+  return {
+    ...(leaveHold ? holdModePatch(settings, false) : {}),
+    inputType,
+  };
+}

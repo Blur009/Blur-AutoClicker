@@ -7,6 +7,7 @@ import HotkeySection from "./sections/HotkeySection";
 import ClickerTypeSection from "./sections/ClickerTypeSection";
 import DutyCycleSection from "./sections/DutyCycleSection";
 import SpeedRandomizationSection from "./sections/SpeedRandomizationSection";
+import ScrollSpeedSection from "./sections/ScrollSpeedSection";
 import LimitsSection from "./sections/LimitsSection";
 
 interface Props {
@@ -23,6 +24,7 @@ const MemoClickerTypeSection = memo(ClickerTypeSection);
 const MemoLimitsSection = memo(LimitsSection);
 const MemoDutyCycleSection = memo(DutyCycleSection);
 const MemoSpeedRandomizationSection = memo(SpeedRandomizationSection);
+const MemoScrollSpeedSection = memo(ScrollSpeedSection);
 
 function AdvancedPanel({ settings, update, limitsFlash = false }: Props) {
   return (
@@ -35,7 +37,11 @@ function AdvancedPanel({ settings, update, limitsFlash = false }: Props) {
         update={update}
         flash={limitsFlash}
       />
-      <MemoDutyCycleSection settings={settings} update={update} />
+      {settings.inputType === "scroll" ? (
+        <MemoScrollSpeedSection settings={settings} update={update} />
+      ) : (
+        <MemoDutyCycleSection settings={settings} update={update} />
+      )}
       <MemoSpeedRandomizationSection settings={settings} update={update} />
     </div>
   );

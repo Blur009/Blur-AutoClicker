@@ -8,7 +8,8 @@ use super::{SendResult, AUTOCLICKER_EXTRA_INFO};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
     MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
-    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, VK_LBUTTON,
+    VK_MBUTTON, VK_RBUTTON,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
@@ -237,6 +238,21 @@ pub fn send_mouse_event(flags: u32) -> bool {
         note_released_button(flags);
     }
     sent == 1
+}
+
+const WHEEL_NOTCH: i32 = 120;
+
+fn make_scroll_input(up: bool) -> INPUT {
+    let mut input = make_input(MOUSEEVENTF_WHEEL, 0);
+    let delta = if up { WHEEL_NOTCH } else { -WHEEL_NOTCH };
+    input.Anonymous.mi.mouseData = delta as _;
+    input
+}
+
+pub fn send_scroll(up: bool) -> SendResult {
+    let input = make_scroll_input(up);
+    let sent = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+    batch_result(sent == 1)
 }
 
 static PARTIAL_MOUSE_INSERT_WARNED: AtomicBool = AtomicBool::new(false);
@@ -568,5 +584,16 @@ mod tests {
             get_button_flags(99),
             (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP)
         );
+    }
+
+    #[test]
+    fn scroll_input_is_one_tagged_notch_in_the_requested_direction() {
+        for (up, delta) in [(true, 120), (false, -120)] {
+            let input = super::make_scroll_input(up);
+            let mouse = unsafe { input.Anonymous.mi };
+            assert_eq!(mouse.mouseData as i32, delta);
+            assert_eq!(mouse.dwFlags, super::MOUSEEVENTF_WHEEL);
+            assert_eq!(mouse.dwExtraInfo, super::AUTOCLICKER_EXTRA_INFO);
+        }
     }
 }

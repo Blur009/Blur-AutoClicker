@@ -42,6 +42,9 @@ pub enum AppError {
     #[error("Keyboard mode requires a key to be selected")]
     NoKeySelected,
 
+    #[error("Scroll mode requires an Up or Down amount above 0")]
+    NoScrollAmount,
+
     #[error("{0}")]
     HotkeyConflict(String),
 
@@ -113,6 +116,10 @@ impl Serialize for AppError {
             },
             AppError::NoKeySelected => ErrorPayload {
                 code: "NO_KEY_SELECTED",
+                message: self.to_string(),
+            },
+            AppError::NoScrollAmount => ErrorPayload {
+                code: "NO_SCROLL_AMOUNT",
                 message: self.to_string(),
             },
             AppError::HotkeyConflict(msg) => ErrorPayload {
