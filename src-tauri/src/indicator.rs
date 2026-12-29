@@ -229,6 +229,7 @@ fn hold_clamped(hold_ms: u32) -> u64 {
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static CONFIG: Mutex<Option<IndicatorConfig>> = Mutex::new(None);
 static VISIBLE: AtomicBool = AtomicBool::new(false);
+static HIDE_GENERATION: AtomicU64 = AtomicU64::new(0);
 static PULSE_LAST_MS: AtomicU64 = AtomicU64::new(0);
 static START: OnceLock<Instant> = OnceLock::new();
 
@@ -425,7 +426,6 @@ pub fn preview(app: &AppHandle) {
     if APP.get().is_none() {
         init(app);
     }
-    emit_config(&config);
     present(app, &config);
     start_preview_timer(app);
 }
@@ -449,7 +449,6 @@ pub fn set_active(app: &AppHandle, active: bool) {
     }
 
     log::info!("[indicator] activate");
-    emit_config(&config);
     present(app, &config);
 }
 
@@ -460,6 +459,7 @@ fn present(app: &AppHandle, config: &IndicatorConfig) {
     }
     VISIBLE.store(true, Ordering::SeqCst);
     show(app);
+    emit_config(config);
 }
 
 fn start_preview_timer(app: &AppHandle) {
@@ -581,7 +581,8 @@ pub fn schedule(cycle_start_ms: u64, hold_ms: u64, wait_ms: u64) {
 
 pub fn shutdown() {
     if let Some(app) = APP.get() {
-        hide(app);
+        VISIBLE.store(false, Ordering::SeqCst);
+        hide_window(app, HIDE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1);
     }
 }
 
@@ -718,8 +719,22 @@ fn hide(app: &AppHandle) {
     }
     PULSE_LAST_MS.store(0, Ordering::Relaxed);
     SCHEDULE_LAST_MS.store(0, Ordering::Relaxed);
+    let generation = HIDE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    emit_config(&current_config());
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // Allow the 120 ms card transition and a frame for event delivery.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        hide_window(&handle, generation);
+    });
+}
+
+fn hide_window(app: &AppHandle, generation: u64) {
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
+        if VISIBLE.load(Ordering::SeqCst) || HIDE_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
+        }
         let Some(window) = handle.get_webview_window(WINDOW_LABEL) else {
             return;
         };

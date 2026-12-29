@@ -61,6 +61,20 @@ describe("indicator flash", () => {
     vi.useRealTimers();
   });
 
+  it("toggles the card independently of click flashes", async () => {
+    await mountIndicator();
+    const card = document.getElementById("card")!;
+    expect(card.dataset.active).toBe("true");
+    send("indicator-config", status({ active: false }));
+    expect(card.dataset.active).toBe("false");
+    send("indicator-pulse", { holdMs: 100 });
+    expect(card.dataset.active).toBe("false");
+    send("indicator-config", status());
+    expect(card.dataset.active).toBe("true");
+    send("indicator-config", status({ enabled: false }));
+    expect(card.dataset.active).toBe("false");
+  });
+
   it("rests dim and snaps to full without interpolation", async () => {
     const { stack } = await mountIndicator();
     expect(stack.style.opacity).toBe("0.6");
