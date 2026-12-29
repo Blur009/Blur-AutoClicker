@@ -40,6 +40,21 @@
       #card {
         box-sizing: border-box;
         padding: var(--bg-pad, 0px);
+        opacity: 0;
+        transform: scale(0.96);
+        transition: opacity 120ms ease-in, transform 120ms ease-in;
+      }
+
+      #card[data-active="true"] {
+        opacity: 1;
+        transform: none;
+        transition: opacity 150ms ease-out, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #stack #card {
+          transition: none;
+        }
       }
 
       #content {
@@ -79,8 +94,9 @@
         background-color: var(--glyph-color, #22c55e);
         -webkit-mask-image: url("/icon-cursor-mask.png");
         mask-image: url("/icon-cursor-mask.png");
-        -webkit-mask-size: contain;
-        mask-size: contain;
+        /* Avoid asymmetric pixel rounding of the narrow mask at small sizes. */
+        -webkit-mask-size: 100% 100%;
+        mask-size: 100% 100%;
         -webkit-mask-position: center;
         mask-position: center;
         -webkit-mask-repeat: no-repeat;

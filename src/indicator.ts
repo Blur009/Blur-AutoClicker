@@ -88,6 +88,7 @@ function applyStatus(status: IndicatorStatus) {
   const hasBackground =
     status.backgroundMode === "card" || status.backgroundMode === "shadow";
   if (card) {
+    card.dataset.active = String(status.active && status.enabled);
     card.dataset.bg = hasBackground ? status.backgroundMode : "off";
   }
   if (stack) {
